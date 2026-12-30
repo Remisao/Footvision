@@ -2,6 +2,7 @@ import type {
   AppStatsResponse,
   DailyPicksResponse,
   HealthResponse,
+  LiveBoardResponse,
   MatchAnalysis,
   TeamSummary,
   UpcomingMatchesResponse,
@@ -54,6 +55,10 @@ export const apiClient = {
     fetchJson<UpcomingMatchesResponse>(`/teams/${teamId}/upcoming?limit=5`, onSlow),
   getMatchAnalysis: (matchId: number, onSlow?: () => void) =>
     fetchJson<MatchAnalysis>(`/matches/${matchId}/analysis`, onSlow),
+  getLiveMatches: (date?: string, onSlow?: () => void) => {
+    const query = date ? `?date=${encodeURIComponent(date)}` : ''
+    return fetchJson<LiveBoardResponse>(`/matches/live${query}`, onSlow)
+  },
   getDailyPicks: (date?: string, onSlow?: () => void) => {
     const query = date ? `?date=${encodeURIComponent(date)}` : ''
     return fetchJson<DailyPicksResponse>(`/daily-picks${query}`, onSlow)

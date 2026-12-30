@@ -293,3 +293,69 @@ export interface AppStatsResponse {
   note_fr: string
   note_en: string
 }
+
+export interface LiveStatRow {
+  key: string
+  label_fr: string
+  label_en: string
+  home_value: number | null
+  away_value: number | null
+  unit: string
+}
+
+export interface LiveEventItem {
+  minute: number | null
+  team_side: 'home' | 'away' | null
+  team_name: string | null
+  event_type: 'goal' | 'yellow_card' | 'red_card' | 'substitution' | 'big_chance' | 'other'
+  detail: string
+}
+
+export interface BigChanceAlert {
+  team_side: 'home' | 'away'
+  team_name: string
+  minute: number | null
+  label_fr: string
+  label_en: string
+  source: string
+}
+
+export interface LiveMatchItem {
+  external_key: string
+  local_match_id: number | null
+  kickoff_at: string
+  status: string
+  minute: number | null
+  competition_code: string
+  competition_name: string
+  competition_logo_url: string | null
+  home_team: string
+  home_team_logo_url: string | null
+  away_team: string
+  away_team_logo_url: string | null
+  home_goals: number | null
+  away_goals: number | null
+  home_ht_goals: number | null
+  away_ht_goals: number | null
+  stats_available: boolean
+  stats: LiveStatRow[]
+  events: LiveEventItem[]
+  big_chance_alerts: BigChanceAlert[]
+  source: string
+}
+
+export interface LiveBoardResponse {
+  date: string
+  fetched_at: string
+  live_feed_mode: 'pitchapi_live' | 'pitchapi_post_match' | 'football_data_delayed' | 'db_fallback'
+  scores_may_be_delayed: boolean
+  live_stats_configured: boolean
+  big_chance_alerts_supported: boolean
+  live_count: number
+  finished_count: number
+  upcoming_count: number
+  message_fr: string
+  message_en: string
+  matches: LiveMatchItem[]
+}
+

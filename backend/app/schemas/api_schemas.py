@@ -307,3 +307,69 @@ class SyncTriggerResponse(BaseModel):
     provider: str
     message: str
     details: Dict[str, object] = {}
+
+
+class LiveStatRow(BaseModel):
+    key: str
+    label_fr: str
+    label_en: str
+    home_value: Optional[float] = None
+    away_value: Optional[float] = None
+    unit: str = ""
+
+
+class LiveEventItem(BaseModel):
+    minute: Optional[int] = None
+    team_side: Optional[str] = None
+    team_name: Optional[str] = None
+    event_type: str  # goal, yellow_card, red_card, substitution, big_chance, other
+    detail: str
+
+
+class BigChanceAlert(BaseModel):
+    team_side: str  # home, away
+    team_name: str
+    minute: Optional[int] = None
+    label_fr: str
+    label_en: str
+    source: str
+
+
+class LiveMatchItem(BaseModel):
+    external_key: str
+    local_match_id: Optional[int] = None
+    kickoff_at: datetime
+    status: str
+    minute: Optional[int] = None
+    competition_code: str
+    competition_name: str
+    competition_logo_url: Optional[str] = None
+    home_team: str
+    home_team_logo_url: Optional[str] = None
+    away_team: str
+    away_team_logo_url: Optional[str] = None
+    home_goals: Optional[int] = None
+    away_goals: Optional[int] = None
+    home_ht_goals: Optional[int] = None
+    away_ht_goals: Optional[int] = None
+    stats_available: bool = False
+    stats: List[LiveStatRow] = []
+    events: List[LiveEventItem] = []
+    big_chance_alerts: List[BigChanceAlert] = []
+    source: str = "database"
+
+
+class LiveBoardResponse(BaseModel):
+    date: str
+    fetched_at: datetime
+    live_feed_mode: str  # pitchapi_live, pitchapi_post_match, football_data_delayed, db_fallback
+    scores_may_be_delayed: bool = True
+    live_stats_configured: bool = False
+    big_chance_alerts_supported: bool = False
+    live_count: int = 0
+    finished_count: int = 0
+    upcoming_count: int = 0
+    message_fr: str
+    message_en: str
+    matches: List[LiveMatchItem]
+

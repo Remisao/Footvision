@@ -323,4 +323,83 @@ Sat Jul 25 2026
         assert code in OPENFOOTBALL_WORLD_CATALOG
 
 
+def test_live_board_and_big_chance_alerts():
+    from app.services.live_scores import detect_big_chance_alerts, parse_pitchapi_stat_periods
+
+    # 1. Endpoint REST /api/v1/matches/live (sans clé PitchAPI -> honnête, aucune fausse alerte)
+    with TestClient(app) as client:
+        res = client.get("/api/v1/matches/live")
+        assert res.status_code == 200
+        body = res.json()
+        assert body["live_feed_mode"] in ("pitchapi_live", "pitchapi_post_match", "football_data_delayed", "db_fallback")
+        assert body["big_chance_alerts_supported"] is False
+        assert all(m["big_chance_alerts"] == [] for m in body["matches"])
+        bad = client.get("/api/v1/matches/live", params={"date": "not-a-date"})
+        assert bad.status_code == 400
+
+    # 2. Parsing réel des stats PitchAPI (null ignoré, jamais transformé en 0)
+    periods = [
+        {
+            "period": "ALL",
+            "groups": [
+                {
+                    "groupName": "Match overview",
+                    "statisticsItems": [
+                        {"name": "Ball possession", "home": "58%", "away": "42%"},
+                        {"name": "Expected goals", "home": 1.85, "away": 0.62},
+                        {"name": "Big chances", "home": 3, "away": 1},
+                        {"name": "Corner kicks", "home": None, "away": None},
+                    ],
+                }
+            ],
+        }
+    ]
+    parsed_stats = parse_pitchapi_stat_periods(periods)
+    by_key = {s["key"]: s for s in parsed_stats}
+    assert by_key["possession"]["home_value"] == 58.0
+    assert by_key["xg"]["home_value"] == 1.85
+    assert by_key["big_chances"]["home_value"] == 3.0
+    assert "corners" not in by_key
+
+    # 3. Alerte "Grosse occasion pour Arsenal" sur événement explicite + hausse du compteur
+    mkey = "unit-test-big-chance"
+    first = detect_big_chance_alerts(
+        match_key=mkey,
+        home_team="Arsenal",
+        away_team="Chelsea",
+        stats=[{"key": "big_chances", "home_value": 1, "away_value": 0}],
+        events=[],
+        minute=15,
+        now_mono=100.0,
+    )
+    assert first == []
+
+    second = detect_big_chance_alerts(
+        match_key=mkey,
+        home_team="Arsenal",
+        away_team="Chelsea",
+        stats=[{"key": "big_chances", "home_value": 2, "away_value": 0}],
+        events=[],
+        minute=28,
+        now_mono=160.0,
+    )
+    assert len(second) == 1
+    assert second[0]["label_fr"] == "Grosse occasion pour Arsenal"
+    assert second[0]["label_en"] == "Big chance for Arsenal"
+    assert second[0]["minute"] == 28
+
+    ev_alerts = detect_big_chance_alerts(
+        match_key="unit-test-event",
+        home_team="Lyon",
+        away_team="Marseille",
+        stats=[],
+        events=[{"event_type": "big_chance", "team_side": "away", "minute": 61, "detail": "Big chance missed"}],
+        now_mono=200.0,
+        track_state=False,
+    )
+    assert len(ev_alerts) == 1
+    assert ev_alerts[0]["label_fr"] == "Grosse occasion pour Marseille"
+
+
+
 

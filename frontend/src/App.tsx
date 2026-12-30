@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
   Search,
+  Radio,
   CalendarCheck2,
   BarChart3,
   Sun,
@@ -14,11 +15,12 @@ import { useTranslation } from 'react-i18next'
 import { apiClient } from './api/client'
 import type { HealthResponse } from './api/types'
 import { SearchPage } from './pages/SearchPage'
+import { LivePage } from './pages/LivePage'
 import { MatchDetailPage } from './pages/MatchDetailPage'
 import { DailyPicksPage } from './pages/DailyPicksPage'
 import { AppStatsPage } from './pages/AppStatsPage'
 
-type PageView = 'search' | 'daily' | 'stats' | 'match'
+type PageView = 'search' | 'live' | 'daily' | 'stats' | 'match'
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>
@@ -28,7 +30,7 @@ interface BeforeInstallPromptEvent extends Event {
 export function App() {
   const { t, i18n } = useTranslation()
   const [view, setView] = useState<PageView>('search')
-  const [prevView, setPrevView] = useState<'search' | 'daily' | 'stats'>('search')
+  const [prevView, setPrevView] = useState<'search' | 'live' | 'daily' | 'stats'>('search')
   const [selectedMatchId, setSelectedMatchId] = useState<number | null>(null)
   const [health, setHealth] = useState<HealthResponse | null>(null)
   const [refreshNonce, setRefreshNonce] = useState(0)
@@ -115,8 +117,9 @@ export function App() {
     setInstallEvent(null)
   }
 
-  const navItems: { id: 'search' | 'daily' | 'stats'; label: string; icon: typeof Search }[] = [
+  const navItems: { id: 'search' | 'live' | 'daily' | 'stats'; label: string; icon: typeof Search }[] = [
     { id: 'search', label: t('nav.search'), icon: Search },
+    { id: 'live', label: t('nav.live'), icon: Radio },
     { id: 'daily', label: t('nav.daily'), icon: CalendarCheck2 },
     { id: 'stats', label: t('nav.stats'), icon: BarChart3 },
   ]
@@ -273,6 +276,14 @@ export function App() {
             onLoaded={onLoaded}
           />
         )}
+        {view === 'live' && (
+          <LivePage
+            onSelectMatch={handleOpenMatch}
+            refreshNonce={refreshNonce}
+            onSlowServer={onSlowServer}
+            onLoaded={onLoaded}
+          />
+        )}
         {view === 'daily' && (
           <DailyPicksPage
             onSelectMatch={handleOpenMatch}
@@ -302,7 +313,7 @@ export function App() {
       {/* Barre de navigation mobile fixe en bas */}
       <nav
         aria-label="Navigation mobile"
-        className="fixed bottom-0 left-0 right-0 z-30 grid grid-cols-3 border-t border-borderc bg-surface/95 backdrop-blur sm:hidden"
+        className="fixed bottom-0 left-0 right-0 z-30 grid grid-cols-4 border-t border-borderc bg-surface/95 backdrop-blur sm:hidden"
       >
         {navItems.map(({ id, label, icon: Icon }) => {
           const active = view === id || (view === 'match' && prevView === id)
