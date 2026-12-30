@@ -13,8 +13,10 @@ from sqlalchemy.orm import joinedload
 from app.database import SessionLocal, init_db
 from app.models.db_models import Match
 from app.services.ingestion.cache import purge_expired_cache
+from app.services.ingestion.football_data_co_uk import CO_UK_LEAGUE_CODES, sync_recent_co_uk_seasons
 from app.services.ingestion.football_data_org import FootballDataOrgClient
 from app.services.ingestion.odds_api import OddsApiClient
+from app.services.ingestion.openfootball import sync_openfootball_upcoming
 from app.services.ingestion.weather_open_meteo import fetch_match_weather
 from app.services.modeling.predictor import prediction_service
 from app.services.prediction_tracker import settle_finished_predictions, snapshot_upcoming_predictions
@@ -31,12 +33,21 @@ def main() -> None:
         logger.info("Cache expiré nettoyé : %d entrées", purged)
 
         fd_client = FootballDataOrgClient()
+        fd_client.upsert_competitions(db)
         if fd_client.is_configured:
             logger.info("Synchronisation football-data.org en cours...")
             stats = fd_client.sync_all_free_competitions(db)
             logger.info("Résultat synchro football-data.org : %s", stats)
         else:
             logger.warning("FOOTBALL_DATA_API_TOKEN absent : synchro live ignorée.")
+
+        # Rafraîchit les résultats 2026-27 de football-data.co.uk (Écosse, Belgique, Turquie, Grèce, 2es div.)
+        couk_stats = sync_recent_co_uk_seasons(db, list(CO_UK_LEAGUE_CODES.keys()), ["2627"])
+        logger.info("Résultat synchro résultats CSV 2627 : %s", couk_stats)
+
+        # Calendriers publics CC0 (openfootball) pour les prochains matchs Écosse / Turquie / Grèce / Suisse
+        of_stats = sync_openfootball_upcoming(db, days_ahead=35)
+        logger.info("Résultat synchro openfootball : %s", of_stats)
 
         odds_client = OddsApiClient()
         if odds_client.is_configured:
@@ -66,7 +77,7 @@ def main() -> None:
         settled = settle_finished_predictions(db)
         prediction_service.invalidate_state()
         prediction_service.ensure_model_and_state(db)
-        created = snapshot_upcoming_predictions(db, limit=120)
+        created = snapshot_upcoming_predictions(db, limit=200)
         logger.info("Pronostics réglés : %d | Nouveaux pronostics figés : %d", settled, created)
     finally:
         db.close()

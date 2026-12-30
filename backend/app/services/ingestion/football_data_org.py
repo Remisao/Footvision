@@ -32,9 +32,41 @@ FREE_COMPETITIONS = [
     {"code": "PPL", "name": "Primeira Liga", "country": "Portugal", "priority": 7, "co_uk": "P1"},
     {"code": "DED", "name": "Eredivisie", "country": "Netherlands", "priority": 8, "co_uk": "N1"},
     {"code": "ELC", "name": "Championship", "country": "England", "priority": 9, "co_uk": "E1"},
-    {"code": "BSA", "name": "Brasileirão Série A", "country": "Brazil", "priority": 10, "co_uk": None},
+    {"code": "BSA", "name": "Brasileirão Série A", "country": "Brazil", "priority": 10, "co_uk": "BRA"},
     {"code": "EC", "name": "UEFA Euro", "country": "Europe", "priority": 11, "co_uk": None},
     {"code": "WC", "name": "FIFA World Cup", "country": "World", "priority": 12, "co_uk": None},
+]
+
+# Championnats additionnels couverts gratuitement par football-data.co.uk (et openfootball quand disponible)
+EXTRA_COMPETITIONS = [
+    # Ligues européennes principales (CSV complets : corners, cartons, tirs, xG, cotes)
+    {"code": "SC0", "name": "Scottish Premiership", "country": "Scotland", "region": "Europe", "priority": 13, "co_uk": "SC0", "has_halftime": True, "has_referee": True},
+    {"code": "B1", "name": "Jupiler Pro League", "country": "Belgium", "region": "Europe", "priority": 14, "co_uk": "B1", "has_halftime": True, "has_referee": False},
+    {"code": "T1", "name": "Süper Lig", "country": "Turkey", "region": "Europe", "priority": 15, "co_uk": "T1", "has_halftime": True, "has_referee": False},
+    {"code": "G1", "name": "Super League Greece", "country": "Greece", "region": "Europe", "priority": 16, "co_uk": "G1", "has_halftime": True, "has_referee": False},
+    {"code": "SC1", "name": "Scottish Championship", "country": "Scotland", "region": "Europe", "priority": 25, "co_uk": "SC1", "has_halftime": True, "has_referee": True},
+    {"code": "D2", "name": "2. Bundesliga", "country": "Germany", "region": "Europe", "priority": 26, "co_uk": "D2", "has_halftime": True, "has_referee": False},
+    {"code": "I2", "name": "Serie B", "country": "Italy", "region": "Europe", "priority": 27, "co_uk": "I2", "has_halftime": True, "has_referee": False},
+    {"code": "SP2", "name": "La Liga 2", "country": "Spain", "region": "Europe", "priority": 28, "co_uk": "SP2", "has_halftime": True, "has_referee": False},
+    {"code": "F2", "name": "Ligue 2", "country": "France", "region": "Europe", "priority": 29, "co_uk": "F2", "has_halftime": True, "has_referee": False},
+    {"code": "E2", "name": "EFL League One", "country": "England", "region": "Europe", "priority": 30, "co_uk": "E2", "has_halftime": True, "has_referee": True},
+    {"code": "E3", "name": "EFL League Two", "country": "England", "region": "Europe", "priority": 31, "co_uk": "E3", "has_halftime": True, "has_referee": True},
+    # Ligues mondiales extra (football-data.co.uk/new : résultats + cotes, sans corners/cartons)
+    {"code": "ARG", "name": "Liga Profesional", "country": "Argentina", "region": "South America", "priority": 17, "co_uk": "ARG", "has_halftime": False, "has_referee": False},
+    {"code": "NOR", "name": "Eliteserien", "country": "Norway", "region": "Europe", "priority": 18, "co_uk": "NOR", "has_halftime": False, "has_referee": False},
+    {"code": "RUS", "name": "Russian Premier League", "country": "Russia", "region": "Europe", "priority": 19, "co_uk": "RUS", "has_halftime": False, "has_referee": False},
+    {"code": "AUT", "name": "Austrian Bundesliga", "country": "Austria", "region": "Europe", "priority": 20, "co_uk": "AUT", "has_halftime": False, "has_referee": False},
+    {"code": "DNK", "name": "Danish Superliga", "country": "Denmark", "region": "Europe", "priority": 21, "co_uk": "DNK", "has_halftime": False, "has_referee": False},
+    {"code": "SWZ", "name": "Swiss Super League", "country": "Switzerland", "region": "Europe", "priority": 22, "co_uk": "SWZ", "has_halftime": False, "has_referee": False},
+    {"code": "SWE", "name": "Allsvenskan", "country": "Sweden", "region": "Europe", "priority": 23, "co_uk": "SWE", "has_halftime": False, "has_referee": False},
+    {"code": "POL", "name": "Ekstraklasa", "country": "Poland", "region": "Europe", "priority": 24, "co_uk": "POL", "has_halftime": False, "has_referee": False},
+    {"code": "ROU", "name": "SuperLiga", "country": "Romania", "region": "Europe", "priority": 32, "co_uk": "ROU", "has_halftime": False, "has_referee": False},
+    {"code": "FIN", "name": "Veikkausliiga", "country": "Finland", "region": "Europe", "priority": 33, "co_uk": "FIN", "has_halftime": False, "has_referee": False},
+    {"code": "IRL", "name": "Premier Division", "country": "Ireland", "region": "Europe", "priority": 34, "co_uk": "IRL", "has_halftime": False, "has_referee": False},
+    {"code": "USA", "name": "Major League Soccer", "country": "USA", "region": "North America", "priority": 35, "co_uk": "USA", "has_halftime": False, "has_referee": False},
+    {"code": "MEX", "name": "Liga MX", "country": "Mexico", "region": "North America", "priority": 36, "co_uk": "MEX", "has_halftime": False, "has_referee": False},
+    {"code": "JPN", "name": "J1 League", "country": "Japan", "region": "Asia", "priority": 37, "co_uk": "JPN", "has_halftime": False, "has_referee": False},
+    {"code": "CHN", "name": "Chinese Super League", "country": "China", "region": "Asia", "priority": 38, "co_uk": "CHN", "has_halftime": False, "has_referee": False},
 ]
 
 # Logos officiels vérifiés (HTTP 200) sur crests.football-data.org
@@ -66,7 +98,7 @@ def backfill_competition_logos(db: Session) -> int:
         db.commit()
     return updated
 
-# Correspondances connues football-data.org (normalisé) -> football-data.co.uk (normalisé)
+# Correspondances connues (normalisées) entre football-data.org, openfootball et football-data.co.uk
 KNOWN_NAME_MAP: Dict[str, str] = {
     "paris saint germain": "paris sg",
     "psg": "paris sg",
@@ -114,13 +146,73 @@ KNOWN_NAME_MAP: Dict[str, str] = {
     "fc porto": "porto",
     "psv": "psv eindhoven",
     "afc ajax": "ajax",
+    # Écosse (openfootball -> co.uk SC0)
+    "heart of midlothian": "hearts",
+    "saint johnstone": "st johnstone",
+    "st johnstone": "st johnstone",
+    "st mirren": "st mirren",
+    # Turquie (openfootball -> co.uk T1)
+    "aytemiz alanyaspor": "alanyaspor",
+    "amed": "amedspor",
+    "istanbul basaksehir": "buyuksehyr",
+    "basaksehir": "buyuksehyr",
+    "bb erzurumspor": "erzurumspor",
+    "goztepe": "goztep",
+    "atiker konyaspor": "konyaspor",
+    "caykur rizespor": "rizespor",
+    # Grèce (openfootball -> co.uk G1)
+    "aris thessaloniki": "aris",
+    "iraklis 1908": "iraklis",
+    "levadiakos": "levadeiakos",
+    "ofi": "ofi crete",
+    "olympiakos piraeus": "olympiakos",
+    "paok thessaloniki": "paok",
+    "volos": "volos nfc",
+    # Suisse (openfootball -> co.uk SWZ)
+    "lausanne sport": "lausanne",
+    "lausanne-sport": "lausanne",
+    "sankt gallen": "st gallen",
+    "st gallen": "st gallen",
+    "zurich": "zurich",
+    # Brésil (football-data.org -> co.uk BRA)
+    "flamengo regatas": "flamengo",
+    "cr flamengo": "flamengo",
+    "se palmeiras": "palmeiras",
+    "sc corinthians paulista": "corinthians",
+    "sao paulo": "sao paulo",
+    "cr vasco da gama": "vasco",
+    "vasco da gama": "vasco",
+    "botafogo fr": "botafogo",
+    "botafogo": "botafogo rj",
+    "atletico mineiro": "atletico mg",
+    "athletico paranaense": "athletico pr",
+    "gremio fbpa": "gremio",
+    "sc internacional": "internacional",
+    "fluminense": "fluminense",
+    "ec bahia": "bahia",
+    "ec vitoria": "vitoria",
+    "fortaleza ec": "fortaleza",
+    "red bull bragantino": "bragantino",
+    "santos": "santos",
+    "cruzeiro ec": "cruzeiro",
 }
+
+_CHAR_TRANSLATIONS = str.maketrans({
+    "ü": "u", "ö": "o", "ä": "a", "é": "e", "è": "e", "ê": "e", "ë": "e",
+    "á": "a", "à": "a", "ã": "a", "â": "a", "ă": "a", "å": "a",
+    "í": "i", "ì": "i", "î": "i", "ï": "i", "ı": "i", "İ": "i",
+    "ó": "o", "ò": "o", "õ": "o", "ô": "o", "ø": "o",
+    "ú": "u", "ù": "u", "û": "u",
+    "ñ": "n", "ń": "n",
+    "ç": "c", "ć": "c", "ğ": "g", "ş": "s", "ś": "s", "ș": "s", "ț": "t",
+    "ł": "l", "ź": "z", "ż": "z",
+})
 
 
 def _norm_name(name: str) -> str:
-    s = (name or "").lower().strip()
-    s = s.replace("&", " ").replace("ü", "u").replace("ö", "o").replace("é", "e").replace("è", "e").replace("á", "a").replace("í", "i").replace("ó", "o").replace("ñ", "n")
-    s = re.sub(r"\b(fc|afc|cf|sc|ac|as|ss|rc|ud|cd|sd|sv|vfb|vfl|tsg|fsv|bsc|rb|fk|sk|bv)\b", " ", s)
+    s = (name or "").translate(_CHAR_TRANSLATIONS).lower().replace("\u0307", "").strip()
+    s = s.replace("&", " ").replace(".", " ").translate(_CHAR_TRANSLATIONS)
+    s = re.sub(r"\b(fc|afc|cf|sc|ac|as|ss|rc|ud|cd|sd|sv|vfb|vfl|tsg|fsv|bsc|rb|fk|sk|bv|cr|se|ec)\b", " ", s)
     s = re.sub(r"\s+", " ", s).strip()
     return KNOWN_NAME_MAP.get(s, s)
 
@@ -183,8 +275,34 @@ class FootballDataOrgClient:
                 db.add(comp)
                 existing[code] = comp
                 changed = True
-            elif not existing[code].logo_url and code in COMPETITION_EMBLEMS:
-                existing[code].logo_url = COMPETITION_EMBLEMS[code]
+            else:
+                if not existing[code].logo_url and code in COMPETITION_EMBLEMS:
+                    existing[code].logo_url = COMPETITION_EMBLEMS[code]
+                    changed = True
+                if not existing[code].football_data_co_uk_code and item["co_uk"]:
+                    existing[code].football_data_co_uk_code = item["co_uk"]
+                    changed = True
+
+        for item in EXTRA_COMPETITIONS:
+            code = item["code"]
+            if code not in existing:
+                comp = Competition(
+                    code=code,
+                    name=item["name"],
+                    country=item["country"],
+                    priority=item["priority"],
+                    region=item["region"],
+                    logo_url=COMPETITION_EMBLEMS.get(code),
+                    has_halftime=bool(item.get("has_halftime", False)),
+                    has_corners=False,
+                    has_cards=False,
+                    has_shots=False,
+                    has_odds=False,
+                    has_referee=bool(item.get("has_referee", False)),
+                    football_data_co_uk_code=item["co_uk"],
+                )
+                db.add(comp)
+                existing[code] = comp
                 changed = True
         if changed:
             db.commit()
@@ -351,7 +469,7 @@ class FootballDataOrgClient:
         now = datetime.now(timezone.utc)
         date_from = (now - timedelta(days=120)).strftime("%Y-%m-%d")
         date_to = (now + timedelta(days=21)).strftime("%Y-%m-%d")
-        target_codes = codes or [c["code"] for c in FREE_COMPETITIONS[:9]]
+        target_codes = codes or [c["code"] for c in FREE_COMPETITIONS[:10]]
         stats: Dict[str, int] = {}
         for code in target_codes:
             try:

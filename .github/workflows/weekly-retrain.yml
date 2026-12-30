@@ -33,4 +33,4 @@ jobs:
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           AUTO_SEED_DEMO: 'false'
-        run: python -m app.jobs.train_models --fetch-csv --seasons 2324 2425 2526 2627 --calibration platt
+        run: python -m app.jobs.train_models --fetch-csv --fetch-extra --min-year 2023 --seasons 2324 2425 2526 2627 --calibration platt

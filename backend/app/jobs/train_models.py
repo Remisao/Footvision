@@ -9,7 +9,12 @@ import argparse
 import logging
 
 from app.database import SessionLocal, init_db
-from app.services.ingestion.football_data_co_uk import CO_UK_LEAGUE_CODES, sync_recent_co_uk_seasons
+from app.services.ingestion.football_data_co_uk import (
+    CO_UK_LEAGUE_CODES,
+    EXTRA_LEAGUE_CODES,
+    sync_extra_co_uk_leagues,
+    sync_recent_co_uk_seasons,
+)
 from app.services.ingestion.football_data_org import FootballDataOrgClient
 from app.services.modeling.predictor import prediction_service
 
@@ -19,7 +24,9 @@ logger = logging.getLogger(__name__)
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Entraîne et backteste l'ensemble Dixon-Coles + Elo + LightGBM")
-    parser.add_argument("--fetch-csv", action="store_true", help="Télécharger les CSV historiques football-data.co.uk")
+    parser.add_argument("--fetch-csv", action="store_true", help="Télécharger les CSV principaux football-data.co.uk")
+    parser.add_argument("--fetch-extra", action="store_true", help="Télécharger les CSV mondiaux extra (ARG, BRA, NOR, RUS, etc.)")
+    parser.add_argument("--min-year", type=int, default=2023, help="Année minimale pour les CSV extra (évite de saturer Neon)")
     parser.add_argument("--seasons", nargs="+", default=["2324", "2425", "2526"], help="Codes saisons (ex: 2425)")
     parser.add_argument("--calibration", choices=["platt", "isotonic"], default="platt")
     args = parser.parse_args()
@@ -27,10 +34,14 @@ def main() -> None:
     init_db()
     db = SessionLocal()
     try:
-        if args.fetch_csv:
+        if args.fetch_csv or args.fetch_extra:
             FootballDataOrgClient().upsert_competitions(db)
+        if args.fetch_csv:
             summary = sync_recent_co_uk_seasons(db, list(CO_UK_LEAGUE_CODES.keys()), args.seasons)
-            logger.info("Import football-data.co.uk terminé : %s", summary)
+            logger.info("Import football-data.co.uk principal terminé : %s", summary)
+        if args.fetch_extra:
+            extra_summary = sync_extra_co_uk_leagues(db, list(EXTRA_LEAGUE_CODES.keys()), min_year=args.min_year)
+            logger.info("Import football-data.co.uk extra terminé : %s", extra_summary)
 
         run = prediction_service.retrain_from_db(db, calibration_method=args.calibration)
         logger.info(

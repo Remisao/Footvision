@@ -143,3 +143,38 @@ def test_daily_combo_upgrades_toward_min_odds():
     assert small is not None
     assert small["min_odds_met"] is False
     assert small["combined_odds"] < 5.0
+
+
+def test_openfootball_parser_and_aliases():
+    from app.services.ingestion.football_data_co_uk import CO_UK_LEAGUE_CODES, EXTRA_LEAGUE_CODES
+    from app.services.ingestion.football_data_org import _norm_name
+    from app.services.ingestion.openfootball import parse_openfootball_txt
+
+    sample = """= Scotland | Premiership 2026/27
+# Dates    Fri Jul 31 2026 - Sat Apr 10 2027 (253d)
+
+▪ 1st Phase - 20
+Wed Dec 30
+  19:45   Heart of Midlothian   v   Celtic
+          St. Mirren   v   Rangers
+Sat Jan 2 2027
+  15:00   Dundee  2-1 (1-0)  Motherwell
+                  (Joe Westley 23', Bradley Fink 40')
+"""
+    fixtures = parse_openfootball_txt(sample)
+    assert len(fixtures) == 3
+    assert fixtures[0]["kickoff_at"].year == 2026 and fixtures[0]["kickoff_at"].month == 12
+    assert fixtures[0]["kickoff_at"].hour == 19 and fixtures[0]["kickoff_at"].minute == 45
+    assert fixtures[1]["kickoff_at"].hour == 19 and fixtures[1]["kickoff_at"].minute == 45
+    assert fixtures[2]["kickoff_at"].year == 2027 and fixtures[2]["kickoff_at"].month == 1
+    assert fixtures[2]["home_name"] == "Dundee" and fixtures[2]["away_name"] == "Motherwell"
+
+    # Vérifie les correspondances inter-sources clés
+    assert _norm_name("Heart of Midlothian") == "hearts"
+    assert _norm_name("İstanbul Başakşehir") == "buyuksehyr"
+    assert _norm_name("Olympiakos Piraeus") == "olympiakos"
+    assert _norm_name("FC Sankt Gallen") == "st gallen"
+    assert _norm_name("CR Vasco da Gama") == "vasco"
+    assert "SC0" in CO_UK_LEAGUE_CODES
+    assert {"ARG", "NOR", "RUS", "BSA", "SWZ"}.issubset(EXTRA_LEAGUE_CODES.keys())
+
