@@ -1,5 +1,6 @@
 import type {
   AppStatsResponse,
+  DailyHistoryResponse,
   DailyPicksResponse,
   FixturesBrowseResponse,
   HealthResponse,
@@ -66,5 +67,7 @@ export const apiClient = {
     const query = date ? `?date=${encodeURIComponent(date)}` : ''
     return fetchJson<DailyPicksResponse>(`/daily-picks${query}`, onSlow)
   },
+  getDailyPicksHistory: (limit = 365) =>
+    fetchJson<DailyHistoryResponse>(`/daily-picks/history?limit=${limit}`),
   getAppStats: (onSlow?: () => void) => fetchJson<AppStatsResponse>('/stats', onSlow),
 }

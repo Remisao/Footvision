@@ -171,7 +171,20 @@
     "betclicSourceNote": "Cotes récupérées en priorité via Betclic FR (The Odds API, sans scraping). Des écarts mineurs peuvent exister avec Betclic Côte d'Ivoire : vérifiez toujours la cote finale sur votre app Betclic.",
     "minOddsNotMet": "Objectif cote min. {{min}} non atteint aujourd'hui sans sacrifier encore plus la fiabilité (maximum obtenu : {{odds}}).",
     "noPicksTitle": "Aucun match programmé aujourd'hui",
-    "autoMidnightNote": "Renouvelé automatiquement chaque jour à 00h00 (UTC / heure d'Abidjan)."
+    "autoMidnightNote": "Renouvelé automatiquement chaque jour à 00h00 (UTC / heure d'Abidjan).",
+    "resultExact": "Exact",
+    "resultMissed": "Raté",
+    "resultPending": "En attente",
+    "resultVoid": "Annulé",
+    "waitingStats": "Score {{score}} · stats attendues",
+    "scoreLabel": "Score final : {{result}}",
+    "comboWon": "Combiné exact",
+    "comboLost": "Combiné raté",
+    "comboPending": "Bilan en cours",
+    "tallySummary": "{{won}} exact(s) · {{lost}} raté(s) · {{pending}} en attente",
+    "archiveBadge": "Archive figée avant match",
+    "historyTitle": "Historique des paris du jour",
+    "historySubtitle": "Chaque journée est archivée pour consulter vos résultats ✓ / ✗ même des mois plus tard."
   },
   "stats": {
     "title": "Statistiques de l'app",

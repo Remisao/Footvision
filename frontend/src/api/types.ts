@@ -190,6 +190,9 @@ export interface DailyPickItem {
   explanation_fr: string
   explanation_en: string
   is_demo: boolean
+  outcome_status?: 'won' | 'lost' | 'void' | 'pending'
+  actual_score?: string | null
+  actual_result_label?: string | null
 }
 
 export interface ComboSummary {
@@ -201,6 +204,11 @@ export interface ComboSummary {
   min_odds?: number | null
   max_odds?: number | null
   min_odds_met?: boolean
+  won_count?: number
+  lost_count?: number
+  pending_count?: number
+  void_count?: number
+  combo_outcome?: 'won' | 'lost' | 'void' | 'pending'
   picks: DailyPickItem[]
 }
 
@@ -215,12 +223,37 @@ export interface DailyPicksResponse {
   status: 'picks_found' | 'no_reliable_picks'
   message_fr: string
   message_en: string
+  is_snapshot?: boolean
+  frozen_at?: string | null
   main_combo: ComboSummary | null
   combo_15_25?: ComboSummary | null
   combo_25_35?: ComboSummary | null
   combo_100_plus?: ComboSummary | null
   safe_combo: ComboSummary | null
   data_mode: string
+}
+
+export interface DailyHistoryComboStats {
+  picks_count: number
+  combined_odds: number
+  won_count: number
+  lost_count: number
+  pending_count: number
+  void_count: number
+  combo_outcome: 'won' | 'lost' | 'void' | 'pending'
+}
+
+export interface DailyHistoryItem {
+  date: string
+  analyzed_matches_count: number
+  frozen_at: string
+  main: DailyHistoryComboStats | null
+  safe: DailyHistoryComboStats | null
+}
+
+export interface DailyHistoryResponse {
+  total_days: number
+  days: DailyHistoryItem[]
 }
 
 export interface CalibrationBucket {

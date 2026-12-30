@@ -281,3 +281,62 @@ class SyncLog(Base):
     quota_remaining: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     message: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class DailyPickSnapshot(Base):
+    """Archive immuable des combinés « Pari du jour » figés avant match pour suivi historique."""
+
+    __tablename__ = "daily_pick_snapshots"
+    __table_args__ = (
+        UniqueConstraint("target_date", "combo_key", "sort_order", name="uq_daily_pick_snap_date_combo_pos"),
+        Index("ix_daily_pick_snap_date_combo", "target_date", "combo_key"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    target_date: Mapped[str] = mapped_column(String(10), nullable=False, index=True)  # YYYY-MM-DD (UTC)
+    combo_key: Mapped[str] = mapped_column(String(24), nullable=False)  # main, range_15_25, range_25_35, high_100_plus, safe
+    sort_order: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+
+    # SET NULL afin que l'historique reste consultable des mois plus tard même si un match change
+    match_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("matches.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    kickoff_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    competition_code: Mapped[str] = mapped_column(String(16), nullable=False)
+    competition_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    competition_logo_url: Mapped[Optional[str]] = mapped_column(String(300), nullable=True)
+    home_team: Mapped[str] = mapped_column(String(120), nullable=False)
+    home_team_logo_url: Mapped[Optional[str]] = mapped_column(String(300), nullable=True)
+    away_team: Mapped[str] = mapped_column(String(120), nullable=False)
+    away_team_logo_url: Mapped[Optional[str]] = mapped_column(String(300), nullable=True)
+
+    # Détails exacts du pronostic figé
+    market: Mapped[str] = mapped_column(String(48), nullable=False)
+    selection: Mapped[str] = mapped_column(String(48), nullable=False)
+    label_fr: Mapped[str] = mapped_column(String(140), nullable=False)
+    label_en: Mapped[str] = mapped_column(String(140), nullable=False)
+    raw_probability: Mapped[float] = mapped_column(Float, nullable=False)
+    calibrated_probability: Mapped[float] = mapped_column(Float, nullable=False)
+    odds: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    odds_is_estimated: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    odds_bookmaker: Mapped[Optional[str]] = mapped_column(String(48), nullable=True)
+    confidence_tier: Mapped[str] = mapped_column(String(24), default="moderate", nullable=False)
+    is_recommended: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+
+    expected_home_goals: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    expected_away_goals: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    explanation_fr: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    explanation_en: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+
+    # Métadonnées du combiné et de la journée au moment du figeage
+    combo_combined_odds: Mapped[float] = mapped_column(Float, nullable=False)
+    combo_real_probability: Mapped[float] = mapped_column(Float, nullable=False)
+    combo_min_odds: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    combo_max_odds: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    combo_min_odds_met: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    analyzed_matches_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    reliable_matches_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    data_mode: Mapped[str] = mapped_column(String(16), default="live", nullable=False)
+    frozen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+

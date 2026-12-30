@@ -198,6 +198,9 @@ class DailyPickItem(BaseModel):
     explanation_fr: str
     explanation_en: str
     is_demo: bool = False
+    outcome_status: str = "pending"  # won, lost, void, pending
+    actual_score: Optional[str] = None
+    actual_result_label: Optional[str] = None
 
 
 class ComboSummary(BaseModel):
@@ -209,6 +212,11 @@ class ComboSummary(BaseModel):
     min_odds: Optional[float] = None
     max_odds: Optional[float] = None
     min_odds_met: bool = True
+    won_count: int = 0
+    lost_count: int = 0
+    pending_count: int = 0
+    void_count: int = 0
+    combo_outcome: str = "pending"  # won, lost, void, pending
     picks: List[DailyPickItem]
 
 
@@ -223,12 +231,37 @@ class DailyPicksResponse(BaseModel):
     status: str  # "picks_found" ou "no_reliable_picks"
     message_fr: str
     message_en: str
+    is_snapshot: bool = False
+    frozen_at: Optional[datetime] = None
     main_combo: Optional[ComboSummary] = None
     combo_15_25: Optional[ComboSummary] = None
     combo_25_35: Optional[ComboSummary] = None
     combo_100_plus: Optional[ComboSummary] = None
     safe_combo: Optional[ComboSummary] = None
     data_mode: str
+
+
+class DailyHistoryComboStats(BaseModel):
+    picks_count: int
+    combined_odds: float
+    won_count: int
+    lost_count: int
+    pending_count: int
+    void_count: int
+    combo_outcome: str  # won, lost, void, pending
+
+
+class DailyHistoryItem(BaseModel):
+    date: str
+    analyzed_matches_count: int
+    frozen_at: datetime
+    main: Optional[DailyHistoryComboStats] = None
+    safe: Optional[DailyHistoryComboStats] = None
+
+
+class DailyHistoryResponse(BaseModel):
+    total_days: int
+    days: List[DailyHistoryItem]
 
 
 class CalibrationBucket(BaseModel):

@@ -598,4 +598,109 @@ def test_browse_fixtures_endpoint():
         db.close()
 
 
+def test_daily_picks_archive_and_grading():
+    from datetime import datetime, timezone
+    from fastapi.testclient import TestClient
+    from sqlalchemy import delete
+    from app.database import Base, SessionLocal, engine
+    from app.main import app
+    from app.models.db_models import Competition, DailyPickSnapshot, Match, Team
+    from app.services.daily_picks import _grade_pick, _save_daily_snapshot, list_daily_picks_history, _load_snapshot_response
+
+    Base.metadata.create_all(bind=engine)
+    db = SessionLocal()
+    test_date = "2020-01-15"
+    try:
+        comp = Competition(code="ARC", name="Archive League", country="England", priority=5, region="Europe")
+        h = Team(name="Arc Home", short_name="ArcH", country="England")
+        a = Team(name="Arc Away", short_name="ArcA", country="England")
+        db.add_all([comp, h, a])
+        db.flush()
+
+        ko = datetime(2020, 1, 15, 19, 0, tzinfo=timezone.utc)
+        m1 = Match(competition_id=comp.id, season="1920", kickoff_at=ko, status="SCHEDULED", home_team_id=h.id, away_team_id=a.id)
+        m2 = Match(competition_id=comp.id, season="1920", kickoff_at=ko, status="SCHEDULED", home_team_id=a.id, away_team_id=h.id)
+        db.add_all([m1, m2])
+        db.commit()
+
+        # Enregistre un snapshot figé avant match
+        def _item(mid, mkt, sel, lbl_fr, lbl_en, prob, odd):
+            return {
+                "match_id": mid, "kickoff_at": ko, "competition_code": "ARC", "competition_name": "Archive League",
+                "competition_logo_url": None, "home_team": "ArcH", "home_team_logo_url": None,
+                "away_team": "ArcA", "away_team_logo_url": None,
+                "pick": {
+                    "market": mkt, "selection": sel, "label_fr": lbl_fr, "label_en": lbl_en,
+                    "raw_probability": prob, "calibrated_probability": prob, "odds": odd,
+                    "odds_is_estimated": True, "odds_bookmaker": None, "confidence_tier": "high", "is_recommended": True,
+                },
+                "expected_home_goals": 1.6, "expected_away_goals": 0.9,
+                "explanation_fr": "Explication FR", "explanation_en": "Explanation EN", "is_demo": True,
+            }
+
+        snap_payload = {
+            "date": test_date, "status": "picks_found", "analyzed_matches_count": 2,
+            "reliable_matches_count": 2, "data_mode": "demo",
+            "main_combo": {
+                "combined_odds": 2.40, "real_combined_probability": 0.56, "min_odds": 5.0,
+                "max_odds": 15.0, "min_odds_met": False,
+                "picks": [
+                    _item(m1.id, "1x2", "H", "Victoire ArcH", "ArcH win", 0.70, 1.50),
+                    _item(m2.id, "over_under", "O2.5", "Plus de 2,5 buts", "Over 2.5 goals", 0.80, 1.60),
+                ],
+            },
+            "safe_combo": {
+                "combined_odds": 1.50, "real_combined_probability": 0.70, "min_odds": None,
+                "max_odds": 15.0, "min_odds_met": True,
+                "picks": [_item(m1.id, "1x2", "H", "Victoire ArcH", "ArcH win", 0.70, 1.50)],
+            },
+        }
+        assert _save_daily_snapshot(db, snap_payload) is not None
+
+        # Match 1 gagné (2-1), Match 2 perdu (0-0)
+        m1.status = "FINISHED"
+        m1.home_goals = 2
+        m1.away_goals = 1
+        m2.status = "FINISHED"
+        m2.home_goals = 0
+        m2.away_goals = 0
+        db.commit()
+
+        loaded = _load_snapshot_response(db, test_date)
+        assert loaded is not None and loaded["is_snapshot"] is True
+        mc = loaded["main_combo"]
+        assert mc["won_count"] == 1
+        assert mc["lost_count"] == 1
+        assert mc["combo_outcome"] == "lost"
+        assert mc["picks"][0]["outcome_status"] == "won"
+        assert mc["picks"][0]["actual_score"] == "2-1"
+        assert mc["picks"][1]["outcome_status"] == "lost"
+        assert mc["picks"][1]["actual_score"] == "0-0"
+        assert loaded["safe_combo"]["combo_outcome"] == "won"
+
+        # Match terminé mais sans stats cartons -> reste pending (jamais faussement annulé)
+        st_cards, sc_cards, _ = _grade_pick(m1, "cards", "T_U4.5")
+        assert st_cards == "pending" and sc_cards == "2-1"
+
+        hist = list_daily_picks_history(db)
+        entry = next((d for d in hist["days"] if d["date"] == test_date), None)
+        assert entry is not None and entry["main"]["won_count"] == 1 and entry["main"]["lost_count"] == 1
+
+        client = TestClient(app)
+        resp = client.get("/api/v1/daily-picks/history")
+        assert resp.status_code == 200
+        assert any(d["date"] == test_date for d in resp.json()["days"])
+    finally:
+        db.rollback()
+        db.execute(delete(DailyPickSnapshot).where(DailyPickSnapshot.target_date == test_date))
+        comp_row = db.query(Competition).filter_by(code="ARC").first()
+        if comp_row:
+            db.execute(delete(Match).where(Match.competition_id == comp_row.id))
+            db.execute(delete(Team).where(Team.name.in_(["Arc Home", "Arc Away"])))
+            db.delete(comp_row)
+        db.commit()
+        db.close()
+
+
+
 

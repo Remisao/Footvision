@@ -1,8 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
-import { ShieldAlert, ShieldCheck, AlertTriangle, Calendar, ChevronRight, Clock } from 'lucide-react'
+import {
+  ShieldAlert,
+  ShieldCheck,
+  AlertTriangle,
+  Calendar,
+  ChevronRight,
+  Clock,
+  Check,
+  X,
+  Archive,
+  Minus,
+} from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { apiClient } from '../api/client'
-import type { DailyPicksResponse } from '../api/types'
+import type { DailyHistoryResponse, DailyPicksResponse } from '../api/types'
 import { ConfidenceBadge } from '../components/ConfidenceBadge'
 import { LogoBadge } from '../components/LogoBadge'
 import { getOddsSourceKey } from '../utils/format'
@@ -26,6 +37,15 @@ function formatCombinedProb(prob: number, isEn: boolean): string {
   return isEn ? `${pct.toFixed(digits)}%` : `${pct.toFixed(digits)} %`
 }
 
+function formatShortArchiveDate(dateStr: string, isEn: boolean): string {
+  const d = new Date(`${dateStr}T12:00:00Z`)
+  return d.toLocaleDateString(isEn ? 'en-GB' : 'fr-FR', {
+    day: 'numeric',
+    month: 'short',
+    year: dateStr.slice(0, 4) !== getTodayUtc().slice(0, 4) ? '2-digit' : undefined,
+  })
+}
+
 export function DailyPicksPage({
   onSelectMatch,
   refreshNonce,
@@ -38,6 +58,7 @@ export function DailyPicksPage({
   const [followToday, setFollowToday] = useState(true)
   const [mode, setMode] = useState<ComboMode>('main')
   const [data, setData] = useState<DailyPicksResponse | null>(null)
+  const [history, setHistory] = useState<DailyHistoryResponse | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(false)
   const lastTodayRef = useRef(getTodayUtc())
@@ -79,6 +100,13 @@ export function DailyPicksPage({
         if (!active) return
         setData(res)
         onLoaded()
+        // Rafraîchit la liste d'archives (inclut la journée si elle vient d'être figée)
+        apiClient
+          .getDailyPicksHistory(365)
+          .then((h) => {
+            if (active) setHistory(h)
+          })
+          .catch(() => {})
       })
       .catch(() => {
         if (active) setError(true)
@@ -106,7 +134,9 @@ export function DailyPicksPage({
   const oddsRangeLabel = (() => {
     if (!activeCombo || !data) return ''
     if (mode === 'safe') return `max ${(activeCombo.max_odds ?? data.max_combined_odds).toFixed(2)}`
-    const minV = activeCombo.min_odds ?? (mode === '15_25' ? 15 : mode === '25_35' ? 25 : mode === '100_plus' ? 100 : data.min_combined_odds ?? 5)
+    const minV =
+      activeCombo.min_odds ??
+      (mode === '15_25' ? 15 : mode === '25_35' ? 25 : mode === '100_plus' ? 100 : data.min_combined_odds ?? 5)
     if (mode === '100_plus' || activeCombo.max_odds === null) {
       return `min ${minV.toFixed(2)}+`
     }
@@ -128,6 +158,11 @@ export function DailyPicksPage({
       : mode === '15_25' || mode === '25_35'
         ? t('daily.warningHighOdds')
         : t('daily.warningIndependent')
+
+  const selectDate = (nextDate: string) => {
+    setDate(nextDate)
+    setFollowToday(nextDate === getTodayUtc())
+  }
 
   return (
     <div className="space-y-6">
@@ -151,15 +186,71 @@ export function DailyPicksPage({
           <input
             type="date"
             value={date}
-            onChange={(e) => {
-              const nextDate = e.target.value
-              setDate(nextDate)
-              setFollowToday(nextDate === getTodayUtc())
-            }}
+            onChange={(e) => selectDate(e.target.value)}
             className="rounded-md border border-borderc bg-surface px-3 py-2 text-sm text-ink tabular-nums"
           />
         </label>
       </div>
+
+      {/* Historique archivé des journées précédentes (accessible des mois plus tard en 1 clic) */}
+      {history && history.days.length > 0 && (
+        <section className="rounded-lg border border-borderc bg-surface p-3.5" aria-label={t('daily.historyTitle')}>
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink">
+              <Archive className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+              <span>{t('daily.historyTitle')}</span>
+              <span className="rounded bg-surface2 px-1.5 py-0.5 text-[10px] font-medium text-muted tabular-nums">
+                {history.total_days}
+              </span>
+            </p>
+            <p className="text-[11px] text-muted">{t('daily.historySubtitle')}</p>
+          </div>
+          <div className="flex gap-2 overflow-x-auto pb-1">
+            {history.days.map((h) => {
+              const active = h.date === date
+              const mainStats = h.main
+              const verdict = mainStats?.combo_outcome ?? 'pending'
+              return (
+                <button
+                  key={h.date}
+                  type="button"
+                  onClick={() => selectDate(h.date)}
+                  className={`flex shrink-0 items-center gap-2 rounded-md border px-2.5 py-1.5 text-xs transition-colors tabular-nums ${
+                    active
+                      ? 'border-accent bg-accentSoft text-ink'
+                      : 'border-borderc bg-surface2/60 text-muted hover:border-accent/60 hover:text-ink'
+                  }`}
+                >
+                  <span
+                    className={`inline-flex h-4 w-4 items-center justify-center rounded-full ${
+                      verdict === 'won'
+                        ? 'bg-emerald-600 text-white'
+                        : verdict === 'lost'
+                          ? 'bg-red-600 text-white'
+                          : 'bg-surface text-muted border border-borderc'
+                    }`}
+                    aria-hidden="true"
+                  >
+                    {verdict === 'won' ? (
+                      <Check className="h-2.5 w-2.5 stroke-[3]" />
+                    ) : verdict === 'lost' ? (
+                      <X className="h-2.5 w-2.5 stroke-[3]" />
+                    ) : (
+                      <Clock className="h-2.5 w-2.5" />
+                    )}
+                  </span>
+                  <span className="font-semibold text-ink">{formatShortArchiveDate(h.date, isEn)}</span>
+                  {mainStats && (
+                    <span className="text-[11px] text-muted">
+                      {mainStats.won_count}/{mainStats.picks_count}
+                    </span>
+                  )}
+                </button>
+              )
+            })}
+          </div>
+        </section>
+      )}
 
       {loading && (
         <div className="space-y-3" role="status" aria-busy="true">
@@ -212,7 +303,7 @@ export function DailyPicksPage({
           ) : (
             <div className="space-y-4">
               {/* Sélecteur de palier de cote : 5–15, 15–25, 25–35, 100+, Sécurisé */}
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap gap-1 rounded-lg border border-borderc bg-surface p-1">
                   {modeTabs.map((tab) => {
                     const isAvailable = comboMap ? Boolean(comboMap[tab.id]) : false
@@ -237,92 +328,224 @@ export function DailyPicksPage({
                     )
                   })}
                 </div>
+
+                {data.is_snapshot && (
+                  <span className="inline-flex items-center gap-1.5 rounded-md border border-borderc bg-surface px-2.5 py-1 text-[11px] text-muted">
+                    <Archive className="h-3 w-3 text-accent" aria-hidden="true" />
+                    {t('daily.archiveBadge')}
+                  </span>
+                )}
+              </div>
+
+              {/* Bandeau bilan du combiné (exact / raté / en attente) */}
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-borderc bg-surface px-4 py-2.5 text-xs">
+                <div className="flex flex-wrap items-center gap-2 tabular-nums">
+                  {activeCombo.combo_outcome === 'won' && (
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-600 px-2.5 py-0.5 font-semibold text-white">
+                      <Check className="h-3.5 w-3.5 stroke-[3]" aria-hidden="true" />
+                      {t('daily.comboWon')}
+                    </span>
+                  )}
+                  {activeCombo.combo_outcome === 'lost' && (
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-red-600 px-2.5 py-0.5 font-semibold text-white">
+                      <X className="h-3.5 w-3.5 stroke-[3]" aria-hidden="true" />
+                      {t('daily.comboLost')}
+                    </span>
+                  )}
+                  {(activeCombo.combo_outcome === 'pending' || activeCombo.combo_outcome === 'void') && (
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-borderc bg-surface2 px-2.5 py-0.5 font-semibold text-muted">
+                      <Clock className="h-3 w-3" aria-hidden="true" />
+                      {t('daily.comboPending')}
+                    </span>
+                  )}
+                  <span className="text-muted">
+                    {t('daily.tallySummary', {
+                      won: activeCombo.won_count ?? 0,
+                      lost: activeCombo.lost_count ?? 0,
+                      pending: activeCombo.pending_count ?? activeCombo.picks_count,
+                    })}
+                  </span>
+                </div>
+                <div className="flex items-center gap-3 text-[11px] text-muted">
+                  <span className="inline-flex items-center gap-1">
+                    <span className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-emerald-600 text-white">
+                      <Check className="h-2.5 w-2.5 stroke-[3]" aria-hidden="true" />
+                    </span>
+                    {t('daily.resultExact')}
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <span className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-red-600 text-white">
+                      <X className="h-2.5 w-2.5 stroke-[3]" aria-hidden="true" />
+                    </span>
+                    {t('daily.resultMissed')}
+                  </span>
+                </div>
               </div>
 
               {/* Avertissement mathématique honnête adapté au palier choisi */}
-              <div className={`flex items-start gap-2.5 rounded-lg border p-3.5 text-xs ${
-                mode === '100_plus'
-                  ? 'border-red-700/25 bg-red-50 text-red-900 dark:border-red-400/25 dark:bg-red-950/40 dark:text-red-200'
-                  : 'border-amber-700/20 bg-amber-50 text-amber-900 dark:border-amber-400/20 dark:bg-amber-950/40 dark:text-amber-200'
-              }`}>
+              <div
+                className={`flex items-start gap-2.5 rounded-lg border p-3.5 text-xs ${
+                  mode === '100_plus'
+                    ? 'border-red-700/25 bg-red-50 text-red-900 dark:border-red-400/25 dark:bg-red-950/40 dark:text-red-200'
+                    : 'border-amber-700/20 bg-amber-50 text-amber-900 dark:border-amber-400/20 dark:bg-amber-950/40 dark:text-amber-200'
+                }`}
+              >
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                 <div className="space-y-1">
                   <p className={mode === '100_plus' ? 'font-medium' : ''}>{warningText}</p>
                   {mode !== 'safe' && activeCombo.min_odds_met === false && (
                     <p className="font-medium">
                       {t('daily.minOddsNotMet', {
-                        min: (activeCombo.min_odds ?? (mode === '15_25' ? 15 : mode === '25_35' ? 25 : mode === '100_plus' ? 100 : data.min_combined_odds ?? 5)).toFixed(2),
+                        min: (
+                          activeCombo.min_odds ??
+                          (mode === '15_25' ? 15 : mode === '25_35' ? 25 : mode === '100_plus' ? 100 : data.min_combined_odds ?? 5)
+                        ).toFixed(2),
                         odds: activeCombo.combined_odds.toFixed(2),
                       })}
                     </p>
                   )}
-                  {activeCombo.picks.some((p) => p.pick.odds_bookmaker === 'betclic_fr' || p.pick.odds_bookmaker === 'betclic_fr_derived') && (
-                    <p>{t('daily.betclicSourceNote')}</p>
-                  )}
+                  {activeCombo.picks.some(
+                    (p) => p.pick.odds_bookmaker === 'betclic_fr' || p.pick.odds_bookmaker === 'betclic_fr_derived'
+                  ) && <p>{t('daily.betclicSourceNote')}</p>}
                   {activeCombo.odds_includes_estimates && <p>{t('daily.estimatedNote')}</p>}
                 </div>
               </div>
 
-              {/* Liste des sélections */}
-              <div className="divide-y divide-borderc rounded-lg border border-borderc bg-surface">
-                {activeCombo.picks.map((item) => (
-                  <div key={item.match_id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
-                    <div className="space-y-1">
-                      <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
-                        <span className="inline-flex items-center gap-1.5 font-medium text-ink">
-                          <LogoBadge src={item.competition_logo_url} name={item.competition_name} size="xs" />
-                          {item.competition_name}
-                        </span>
-                        <span>|</span>
-                        <span className="tabular-nums">
-                          {new Date(item.kickoff_at).toLocaleTimeString(isEn ? 'en-GB' : 'fr-FR', {
-                            hour: '2-digit',
-                            minute: '2-digit',
-                          })}
-                        </span>
-                      </div>
-                      <p className="flex flex-wrap items-center gap-1.5 text-base font-semibold text-ink">
-                        <span className="inline-flex items-center gap-1.5">
-                          <LogoBadge src={item.home_team_logo_url} name={item.home_team} size="sm" />
-                          {item.home_team}
-                        </span>
-                        <span className="text-sm font-normal text-muted">vs</span>
-                        <span className="inline-flex items-center gap-1.5">
-                          <LogoBadge src={item.away_team_logo_url} name={item.away_team} size="sm" />
-                          {item.away_team}
-                        </span>
-                      </p>
-                      <p className="text-sm text-accent font-medium">
-                        {isEn ? item.pick.label_en : item.pick.label_fr}
-                      </p>
-                      <p className="max-w-2xl text-xs text-muted">
-                        {isEn ? item.explanation_en : item.explanation_fr}
-                      </p>
-                    </div>
+              {/* Liste des sélections avec indicateur ✓ vert / ✗ rouge */}
+              <div className="divide-y divide-borderc overflow-hidden rounded-lg border border-borderc bg-surface">
+                {activeCombo.picks.map((item, idx) => {
+                  const outcome = item.outcome_status ?? 'pending'
+                  const borderAccent =
+                    outcome === 'won'
+                      ? 'border-l-4 border-l-emerald-500'
+                      : outcome === 'lost'
+                        ? 'border-l-4 border-l-red-500'
+                        : 'border-l-4 border-l-transparent'
 
-                    <div className="flex shrink-0 flex-row items-center gap-3 sm:flex-col sm:items-end">
-                      <ConfidenceBadge
-                        tier={item.pick.confidence_tier}
-                        probability={item.pick.calibrated_probability}
-                        compact
-                      />
-                      <span className="tabular-nums text-sm font-semibold text-ink">
-                        {item.pick.odds?.toFixed(2)}{' '}
-                        <span className="text-[11px] font-normal text-muted">
-                          {t(getOddsSourceKey(item.pick.odds_bookmaker, item.pick.odds_is_estimated))}
+                  return (
+                    <div
+                      key={`${item.match_id}-${idx}`}
+                      className={`flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between ${borderAccent}`}
+                    >
+                      <div className="flex items-start gap-3">
+                        {/* Icône de verdict très lisible : V vert / X rouge / en attente */}
+                        <div className="mt-0.5 shrink-0" aria-label={
+                          outcome === 'won'
+                            ? t('daily.resultExact')
+                            : outcome === 'lost'
+                              ? t('daily.resultMissed')
+                              : outcome === 'void'
+                                ? t('daily.resultVoid')
+                                : t('daily.resultPending')
+                        }>
+                          {outcome === 'won' ? (
+                            <span
+                              title={t('daily.resultExact')}
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-emerald-600 text-white shadow-sm"
+                            >
+                              <Check className="h-5 w-5 stroke-[3]" aria-hidden="true" />
+                            </span>
+                          ) : outcome === 'lost' ? (
+                            <span
+                              title={t('daily.resultMissed')}
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-red-600 text-white shadow-sm"
+                            >
+                              <X className="h-5 w-5 stroke-[3]" aria-hidden="true" />
+                            </span>
+                          ) : outcome === 'void' ? (
+                            <span
+                              title={t('daily.resultVoid')}
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-borderc bg-surface2 text-muted"
+                            >
+                              <Minus className="h-4 w-4" aria-hidden="true" />
+                            </span>
+                          ) : (
+                            <span
+                              title={t('daily.resultPending')}
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-borderc bg-surface2 text-muted"
+                            >
+                              <Clock className="h-4 w-4" aria-hidden="true" />
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="space-y-1">
+                          <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
+                            <span className="inline-flex items-center gap-1.5 font-medium text-ink">
+                              <LogoBadge src={item.competition_logo_url} name={item.competition_name} size="xs" />
+                              {item.competition_name}
+                            </span>
+                            <span>|</span>
+                            <span className="tabular-nums">
+                              {new Date(item.kickoff_at).toLocaleTimeString(isEn ? 'en-GB' : 'fr-FR', {
+                                hour: '2-digit',
+                                minute: '2-digit',
+                              })}
+                            </span>
+                            {outcome === 'won' && (
+                              <span className="rounded bg-emerald-600/15 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-400">
+                                {t('daily.resultExact')}
+                                {item.actual_result_label ? ` · ${item.actual_result_label}` : item.actual_score ? ` · ${item.actual_score}` : ''}
+                              </span>
+                            )}
+                            {outcome === 'lost' && (
+                              <span className="rounded bg-red-600/15 px-1.5 py-0.5 text-[10px] font-bold text-red-700 dark:text-red-400">
+                                {t('daily.resultMissed')}
+                                {item.actual_result_label ? ` · ${item.actual_result_label}` : item.actual_score ? ` · ${item.actual_score}` : ''}
+                              </span>
+                            )}
+                            {outcome === 'pending' && item.actual_score && (
+                              <span className="rounded bg-surface2 px-1.5 py-0.5 text-[10px] font-medium text-muted tabular-nums">
+                                {t('daily.waitingStats', { score: item.actual_score })}
+                              </span>
+                            )}
+                          </div>
+                          <p className="flex flex-wrap items-center gap-1.5 text-base font-semibold text-ink">
+                            <span className="inline-flex items-center gap-1.5">
+                              <LogoBadge src={item.home_team_logo_url} name={item.home_team} size="sm" />
+                              {item.home_team}
+                            </span>
+                            <span className="text-sm font-normal text-muted">vs</span>
+                            <span className="inline-flex items-center gap-1.5">
+                              <LogoBadge src={item.away_team_logo_url} name={item.away_team} size="sm" />
+                              {item.away_team}
+                            </span>
+                          </p>
+                          <p className="text-sm font-medium text-accent">
+                            {isEn ? item.pick.label_en : item.pick.label_fr}
+                          </p>
+                          <p className="max-w-2xl text-xs text-muted">
+                            {isEn ? item.explanation_en : item.explanation_fr}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex shrink-0 flex-row items-center gap-3 pl-11 sm:flex-col sm:items-end sm:pl-0">
+                        <ConfidenceBadge
+                          tier={item.pick.confidence_tier}
+                          probability={item.pick.calibrated_probability}
+                          compact
+                        />
+                        <span className="tabular-nums text-sm font-semibold text-ink">
+                          {item.pick.odds?.toFixed(2)}{' '}
+                          <span className="text-[11px] font-normal text-muted">
+                            {t(getOddsSourceKey(item.pick.odds_bookmaker, item.pick.odds_is_estimated))}
+                          </span>
                         </span>
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => onSelectMatch(item.match_id)}
-                        className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline"
-                      >
-                        {t('search.viewAnalysis')}
-                        <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
-                      </button>
+                        {item.match_id > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => onSelectMatch(item.match_id)}
+                            className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline"
+                          >
+                            {t('search.viewAnalysis')}
+                            <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                          </button>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  )
+                })}
               </div>
             </div>
           )}

@@ -113,6 +113,17 @@ def main() -> None:
         prediction_service.ensure_model_and_state(db)
         created = snapshot_upcoming_predictions(db, limit=200)
         logger.info("Pronostics réglés : %d | Nouveaux pronostics figés : %d", settled, created)
+
+        # Fige définitivement les combinés « Pari du jour » du jour (consultables des mois plus tard avec ✓ / ✗)
+        from app.services.daily_picks import generate_daily_picks
+        dp_res = generate_daily_picks(db)
+        logger.info(
+            "Archive Pari du jour (%s) : status=%s, is_snapshot=%s, matchs=%d",
+            dp_res.get("date"),
+            dp_res.get("status"),
+            dp_res.get("is_snapshot"),
+            dp_res.get("analyzed_matches_count", 0),
+        )
     finally:
         db.close()
 

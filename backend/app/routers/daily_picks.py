@@ -6,13 +6,21 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.schemas.api_schemas import DailyPicksResponse
-from app.services.daily_picks import generate_daily_picks
+from app.schemas.api_schemas import DailyHistoryResponse, DailyPicksResponse
+from app.services.daily_picks import generate_daily_picks, list_daily_picks_history
 
 router = APIRouter(prefix="/daily-picks", tags=["Pari du jour"])
 
 
-@router.get("", response_model=DailyPicksResponse, summary="Sélection du jour (max 20 matchs, fiabilité maximale, cote 5–15)")
+@router.get("/history", response_model=DailyHistoryResponse, summary="Historique archivé des paris du jour et résultats")
+def get_daily_picks_history(
+    limit: int = Query(default=365, ge=1, le=1000, description="Nombre maximal de journées archivées"),
+    db: Session = Depends(get_db),
+) -> DailyHistoryResponse:
+    return DailyHistoryResponse(**list_daily_picks_history(db, limit=limit))
+
+
+@router.get("", response_model=DailyPicksResponse, summary="Sélection du jour (archivée, notée ✓/✗ après match)")
 def get_daily_picks(
     date: Optional[str] = Query(
         default=None,
