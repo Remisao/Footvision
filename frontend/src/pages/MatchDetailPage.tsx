@@ -6,6 +6,7 @@ import type { MarketOption, MatchAnalysis } from '../api/types'
 import { ConfidenceBadge } from '../components/ConfidenceBadge'
 import { ProbBar } from '../components/ProbBar'
 import { LogoBadge } from '../components/LogoBadge'
+import { getOddsSourceKey } from '../utils/format'
 
 interface MatchDetailPageProps {
   matchId: number
@@ -86,7 +87,7 @@ export function MatchDetailPage({
             sublabel={`${t('match.rawProb')} ${Math.round(opt.raw_probability * 100)} %`}
             odds={opt.odds}
             oddsIsEstimated={opt.odds_is_estimated}
-            estimatedText={t('confidence.estimatedOdd')}
+            estimatedText={t(getOddsSourceKey(opt.odds_bookmaker, opt.odds_is_estimated))}
             highlightThreshold={showThreshold}
           />
         ))}
@@ -196,7 +197,7 @@ export function MatchDetailPage({
                 {isEn ? best.label_en : best.label_fr}{' '}
                 <span className="tabular-nums text-accent">
                   ({Math.round(best.calibrated_probability * 100)} % · {best.odds?.toFixed(2)}{' '}
-                  {best.odds_is_estimated ? t('confidence.estimatedOdd') : t('confidence.liveOdd')})
+                  {t(getOddsSourceKey(best.odds_bookmaker, best.odds_is_estimated))})
                 </span>
               </p>
             ) : (

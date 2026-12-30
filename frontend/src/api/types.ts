@@ -9,6 +9,8 @@ export interface HealthResponse {
   total_teams: number
   total_matches: number
   upcoming_matches: number
+  odds_api_configured?: boolean
+  odds_preferred_bookmaker?: string
   disclaimer_fr: string
   disclaimer_en: string
 }
@@ -35,6 +37,7 @@ export interface MarketOption {
   calibrated_probability: number
   odds: number | null
   odds_is_estimated: boolean
+  odds_bookmaker?: string | null
   confidence_tier: 'high' | 'moderate' | 'low'
   is_recommended: boolean
 }

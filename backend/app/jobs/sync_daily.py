@@ -54,10 +54,13 @@ def main() -> None:
 
         odds_client = OddsApiClient()
         if odds_client.is_configured:
-            for code in ["PL", "FL1", "PD", "BL1", "SA"]:
+            from app.config import get_settings
+            odds_leagues = [c.strip().upper() for c in get_settings().odds_api_leagues.split(",") if c.strip()]
+            for code in odds_leagues:
                 try:
-                    n_odds = odds_client.fetch_league_h2h_odds(db, code)
-                    logger.info("Cotes %s : %d snapshots enregistrés", code, n_odds)
+                    n_odds = odds_client.fetch_league_odds(db, code)
+                    if n_odds:
+                        logger.info("Cotes %s (%s) : %d snapshots enregistrés", code, odds_client.preferred_bookmaker, n_odds)
                 except Exception as exc:
                     logger.warning("Erreur cotes %s : %s", code, exc)
 

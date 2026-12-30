@@ -187,3 +187,89 @@ Sat Jan 2 2027
     assert "SC0" in CO_UK_LEAGUE_CODES
     assert {"ARG", "NOR", "RUS", "BSA", "SWZ"}.issubset(EXTRA_LEAGUE_CODES.keys())
 
+
+def test_betclic_odds_extraction_and_priority():
+    from datetime import datetime, timedelta, timezone
+    from app.models.db_models import OddsSnapshot
+    from app.services.ingestion.odds_api import extract_event_odds
+    from app.services.modeling.predictor import _compute_odds_map_and_move
+
+    event = {
+        "home_team": "Paris Saint Germain",
+        "away_team": "Olympique de Marseille",
+        "bookmakers": [
+            {
+                "key": "pinnacle",
+                "markets": [
+                    {
+                        "key": "h2h",
+                        "outcomes": [
+                            {"name": "Paris Saint Germain", "price": 1.60},
+                            {"name": "Draw", "price": 4.20},
+                            {"name": "Olympique de Marseille", "price": 5.50},
+                        ],
+                    },
+                    {
+                        "key": "totals",
+                        "outcomes": [
+                            {"name": "Over", "price": 1.72, "point": 2.5},
+                            {"name": "Under", "price": 2.18, "point": 2.5},
+                            {"name": "Over", "price": 1.95, "point": 2.75},  # ligne asiatique ignorée
+                        ],
+                    },
+                ],
+            },
+            {
+                "key": "betclic_fr",
+                "markets": [
+                    {
+                        "key": "h2h",
+                        "outcomes": [
+                            {"name": "Paris Saint Germain", "price": 1.54},
+                            {"name": "Draw", "price": 4.10},
+                            {"name": "Olympique de Marseille", "price": 5.20},
+                        ],
+                    },
+                    {
+                        "key": "totals",
+                        "outcomes": [
+                            {"name": "Over", "price": 1.68, "point": 2.5},
+                        ],
+                    },
+                ],
+            },
+        ],
+    }
+
+    parsed = extract_event_odds(event, preferred_bookmaker="betclic_fr")
+    by_key = {(q["market"], q["selection"]): q for q in parsed}
+    # Betclic FR prioritaire sur h2h et O2.5
+    assert by_key[("1x2", "H")] == {"market": "1x2", "selection": "H", "odds_value": 1.54, "bookmaker": "betclic_fr"}
+    assert by_key[("1x2", "D")]["bookmaker"] == "betclic_fr"
+    assert by_key[("over_under", "O2.5")]["odds_value"] == 1.68
+    assert by_key[("over_under", "O2.5")]["bookmaker"] == "betclic_fr"
+    # Repli EU uniquement pour U2.5 absent chez Betclic FR
+    assert by_key[("over_under", "U2.5")]["odds_value"] == 2.18
+    assert by_key[("over_under", "U2.5")]["bookmaker"] == "odds_api_eu_avg"
+    # Quart de ligne asiatique ignoré
+    assert ("over_under", "O2.75") not in by_key
+
+    # Vérifie priorité Betclic + dérivation Double Chance + mouvement intra-bookmaker
+    t0 = datetime.now(timezone.utc) - timedelta(hours=6)
+    t1 = datetime.now(timezone.utc) - timedelta(hours=1)
+    snaps = [
+        OddsSnapshot(match_id=1, bookmaker="odds_api_eu_avg", market="1x2", selection="H", odds_value=1.90, captured_at=t1),
+        OddsSnapshot(match_id=1, bookmaker="betclic_fr", market="1x2", selection="H", odds_value=1.60, captured_at=t0),
+        OddsSnapshot(match_id=1, bookmaker="betclic_fr", market="1x2", selection="H", odds_value=1.50, captured_at=t1),
+        OddsSnapshot(match_id=1, bookmaker="betclic_fr", market="1x2", selection="D", odds_value=4.00, captured_at=t1),
+        OddsSnapshot(match_id=1, bookmaker="betclic_fr", market="1x2", selection="A", odds_value=5.50, captured_at=t1),
+    ]
+    latest, sources, move_h, move_a = _compute_odds_map_and_move(snaps, preferred_bookmaker="betclic_fr")
+    assert latest[("1x2", "H")] == 1.50
+    assert sources[("1x2", "H")] == "betclic_fr"
+    assert sources[("double_chance", "1X")] == "betclic_fr_derived"
+    assert latest[("double_chance", "1X")] == round(1.0 / (1.0 / 1.50 + 1.0 / 4.00), 2)
+    assert math.isclose(move_h, -0.10, abs_tol=1e-6)
+    assert move_a is None
+
+

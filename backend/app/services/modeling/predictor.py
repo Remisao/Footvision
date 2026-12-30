@@ -42,8 +42,9 @@ def _market_labels(market: str, sel: str, home_short: str, away_short: str) -> T
     if market == "over_under":
         is_over = sel.startswith("O")
         line = sel[1:]
+        line_fr = line.replace(".", ",")
         return (
-            f"{'Plus' if is_over else 'Moins'} de {line} buts",
+            f"{'Plus' if is_over else 'Moins'} de {line_fr} buts",
             f"{'Over' if is_over else 'Under'} {line} goals",
         )
     if market == "btts":
@@ -55,7 +56,8 @@ def _market_labels(market: str, sel: str, home_short: str, away_short: str) -> T
     if market == "handicap":
         side = home_short if sel.startswith("H") else away_short
         line = sel[1:]
-        return (f"Handicap {side} ({line})", f"Handicap {side} ({line})")
+        line_fr = line.replace(".", ",")
+        return (f"Handicap {side} ({line_fr})", f"Handicap {side} ({line})")
     if market == "total_goals_band":
         return (f"Nombre de buts : {sel}", f"Total goals: {sel}")
     if market == "ht_ft":
@@ -66,15 +68,17 @@ def _market_labels(market: str, sel: str, home_short: str, away_short: str) -> T
     if market == "corners":
         is_over = "_O" in sel
         line = sel.split("_O" if is_over else "_U")[1]
+        line_fr = line.replace(".", ",")
         return (
-            f"{'Plus' if is_over else 'Moins'} de {line} corners",
+            f"{'Plus' if is_over else 'Moins'} de {line_fr} corners",
             f"{'Over' if is_over else 'Under'} {line} corners",
         )
     if market == "cards":
         is_over = "_O" in sel
         line = sel.split("_O" if is_over else "_U")[1]
+        line_fr = line.replace(".", ",")
         return (
-            f"{'Plus' if is_over else 'Moins'} de {line} cartons",
+            f"{'Plus' if is_over else 'Moins'} de {line_fr} cartons",
             f"{'Over' if is_over else 'Under'} {line} cards",
         )
     return (sel, sel)
@@ -95,25 +99,60 @@ def _fair_estimated_odd(prob: float) -> float:
     return round(max(1.04, 1.0 / implied), 2)
 
 
-def _compute_odds_map_and_move(snapshots: List[OddsSnapshot]) -> Tuple[Dict[Tuple[str, str], float], Optional[float], Optional[float]]:
-    """Extrait les dernières cotes connues et la variation depuis l'ouverture."""
+def _compute_odds_map_and_move(
+    snapshots: List[OddsSnapshot],
+    preferred_bookmaker: str = "betclic_fr",
+) -> Tuple[Dict[Tuple[str, str], float], Dict[Tuple[str, str], str], Optional[float], Optional[float]]:
+    """Extrait les dernières cotes (priorité Betclic FR) et la variation depuis l'ouverture."""
+    pref = preferred_bookmaker.strip().lower()
     grouped: Dict[Tuple[str, str], List[OddsSnapshot]] = defaultdict(list)
     for snap in snapshots:
         grouped[(snap.market, snap.selection)].append(snap)
 
-    latest: Dict[Tuple[str, str], float] = {}
-    for key, snaps in grouped.items():
-        snaps.sort(key=lambda s: s.captured_at)
-        latest[key] = float(snaps[-1].odds_value)
+    def _pick_priority(snaps: List[OddsSnapshot]) -> List[OddsSnapshot]:
+        pref_snaps = [s for s in snaps if (s.bookmaker or "").lower() == pref]
+        if pref_snaps:
+            return sorted(pref_snaps, key=lambda s: s.captured_at)
+        eu_snaps = [s for s in snaps if (s.bookmaker or "").lower() == "odds_api_eu_avg"]
+        if eu_snaps:
+            return sorted(eu_snaps, key=lambda s: s.captured_at)
+        return sorted(snaps, key=lambda s: s.captured_at)
 
-    move_h = move_a = None
-    if len(grouped.get(("1x2", "H"), [])) >= 2:
-        snaps = sorted(grouped[("1x2", "H")], key=lambda s: s.captured_at)
-        move_h = round(snaps[-1].odds_value - snaps[0].odds_value, 3)
-    if len(grouped.get(("1x2", "A"), [])) >= 2:
-        snaps = sorted(grouped[("1x2", "A")], key=lambda s: s.captured_at)
-        move_a = round(snaps[-1].odds_value - snaps[0].odds_value, 3)
-    return latest, move_h, move_a
+    latest: Dict[Tuple[str, str], float] = {}
+    sources: Dict[Tuple[str, str], str] = {}
+    for key, snaps in grouped.items():
+        chosen = _pick_priority(snaps)
+        latest[key] = float(chosen[-1].odds_value)
+        sources[key] = (chosen[-1].bookmaker or "market_avg").lower()
+
+    # Double chance dérivée des cotes 1/N/2 réelles (formule bookmaker prudente) si non fournie directement
+    for dc_sel, (s1, s2) in (("1X", ("H", "D")), ("X2", ("D", "A")), ("12", ("H", "A"))):
+        dc_key = ("double_chance", dc_sel)
+        if dc_key in latest:
+            continue
+        k1, k2 = ("1x2", s1), ("1x2", s2)
+        if k1 in latest and k2 in latest and sources.get(k1) == sources.get(k2):
+            o1, o2 = latest[k1], latest[k2]
+            if o1 > 1.0 and o2 > 1.0:
+                latest[dc_key] = round(max(1.01, 1.0 / (1.0 / o1 + 1.0 / o2)), 2)
+                sources[dc_key] = f"{sources[k1]}_derived"
+
+    def _calc_move(key: Tuple[str, str]) -> Optional[float]:
+        snaps = grouped.get(key, [])
+        if len(snaps) < 2:
+            return None
+        pref_snaps = [s for s in snaps if (s.bookmaker or "").lower() == pref]
+        if len(pref_snaps) >= 2:
+            ordered = sorted(pref_snaps, key=lambda s: s.captured_at)
+            return round(ordered[-1].odds_value - ordered[0].odds_value, 3)
+        # Ne compare que deux instantanés provenant du même bookmaker
+        last_bm = (sorted(snaps, key=lambda s: s.captured_at)[-1].bookmaker or "").lower()
+        same_bm = sorted([s for s in snaps if (s.bookmaker or "").lower() == last_bm], key=lambda s: s.captured_at)
+        if len(same_bm) >= 2:
+            return round(same_bm[-1].odds_value - same_bm[0].odds_value, 3)
+        return None
+
+    return latest, sources, _calc_move(("1x2", "H")), _calc_move(("1x2", "A"))
 
 
 def _build_option(
@@ -125,18 +164,22 @@ def _build_option(
     away_short: str,
     odds_map: Dict[Tuple[str, str], float],
     threshold: float,
+    odds_source_map: Optional[Dict[Tuple[str, str], str]] = None,
 ) -> dict:
     label_fr, label_en = _market_labels(market, sel, home_short, away_short)
     raw_p = round(float(np.clip(raw_p, 0.01, 0.99)), 4)
     cal_p = round(float(np.clip(cal_p, 0.01, 0.99)), 4)
 
     live_odd = odds_map.get((market, sel))
+    odd_source = odds_source_map.get((market, sel)) if odds_source_map else None
     if live_odd is not None:
         odd_val = round(live_odd, 2)
-        is_est = False
+        is_est = bool(odd_source and odd_source.endswith("_derived"))
+        bookmaker = odd_source or "market_avg"
     else:
         odd_val = _fair_estimated_odd(cal_p)
         is_est = True
+        bookmaker = "estimated"
 
     return {
         "market": market,
@@ -147,6 +190,7 @@ def _build_option(
         "calibrated_probability": cal_p,
         "odds": odd_val,
         "odds_is_estimated": is_est,
+        "odds_bookmaker": bookmaker,
         "confidence_tier": _confidence_tier(cal_p, threshold),
         "is_recommended": cal_p >= threshold if threshold > 0 else cal_p >= 0.65,
     }
@@ -232,7 +276,7 @@ class PredictionService:
 
         serialized = []
         for m in finished_rows:
-            _omap, mh, ma = _compute_odds_map_and_move(m.odds_snapshots)
+            _omap, _smap, mh, ma = _compute_odds_map_and_move(m.odds_snapshots)
             serialized.append(serialize_match_for_model(m, odds_move=(mh, ma)))
 
         trainer = EnsembleTrainer(
@@ -299,7 +343,10 @@ class PredictionService:
         away = match.away_team
         threshold = self.settings.confidence_threshold
 
-        odds_map, move_h, move_a = _compute_odds_map_and_move(match.odds_snapshots)
+        odds_map, odds_source_map, move_h, move_a = _compute_odds_map_and_move(
+            match.odds_snapshots,
+            preferred_bookmaker=self.settings.odds_preferred_bookmaker,
+        )
         serialized = serialize_match_for_model(match, odds_move=(move_h, move_a))
         feat = builder.extract_match_features(serialized)
 
@@ -338,11 +385,16 @@ class PredictionService:
 
         g_cal = cals["global"]
 
+        def _opt(market: str, sel: str, raw_p: float, cal_p: float) -> dict:
+            return _build_option(
+                market, sel, raw_p, cal_p, home.short_name, away.short_name, odds_map, threshold, odds_source_map
+            )
+
         # Construction des groupes de marchés
         one_x_two = [
-            _build_option("1x2", "H", p_h_raw, g_cal.transform(p_h_raw), home.short_name, away.short_name, odds_map, threshold),
-            _build_option("1x2", "D", p_d_raw, g_cal.transform(p_d_raw), home.short_name, away.short_name, odds_map, threshold),
-            _build_option("1x2", "A", p_a_raw, g_cal.transform(p_a_raw), home.short_name, away.short_name, odds_map, threshold),
+            _opt("1x2", "H", p_h_raw, g_cal.transform(p_h_raw)),
+            _opt("1x2", "D", p_d_raw, g_cal.transform(p_d_raw)),
+            _opt("1x2", "A", p_a_raw, g_cal.transform(p_a_raw)),
         ]
         # Renormalise légèrement les 3 probas calibrées 1/N/2 pour garder une somme = 100 %
         sum_1x2_cal = sum(o["calibrated_probability"] for o in one_x_two)
@@ -354,43 +406,43 @@ class PredictionService:
 
         p_hc, p_dc, p_ac = [o["calibrated_probability"] for o in one_x_two]
         double_chance = [
-            _build_option("double_chance", "1X", p_h_raw + p_d_raw, p_hc + p_dc, home.short_name, away.short_name, odds_map, threshold),
-            _build_option("double_chance", "X2", p_d_raw + p_a_raw, p_dc + p_ac, home.short_name, away.short_name, odds_map, threshold),
-            _build_option("double_chance", "12", p_h_raw + p_a_raw, p_hc + p_ac, home.short_name, away.short_name, odds_map, threshold),
+            _opt("double_chance", "1X", p_h_raw + p_d_raw, p_hc + p_dc),
+            _opt("double_chance", "X2", p_d_raw + p_a_raw, p_dc + p_ac),
+            _opt("double_chance", "12", p_h_raw + p_a_raw, p_hc + p_ac),
         ]
 
         over_under = [
-            _build_option("over_under", "O0.5", dc_m["over_under"]["O0.5"], g_cal.transform(dc_m["over_under"]["O0.5"]), home.short_name, away.short_name, odds_map, threshold),
-            _build_option("over_under", "U0.5", dc_m["over_under"]["U0.5"], g_cal.transform(dc_m["over_under"]["U0.5"]), home.short_name, away.short_name, odds_map, threshold),
-            _build_option("over_under", "O1.5", o15_raw, o15_cal, home.short_name, away.short_name, odds_map, threshold),
-            _build_option("over_under", "U1.5", 1.0 - o15_raw, 1.0 - o15_cal, home.short_name, away.short_name, odds_map, threshold),
-            _build_option("over_under", "O2.5", o25_raw, o25_cal, home.short_name, away.short_name, odds_map, threshold),
-            _build_option("over_under", "U2.5", 1.0 - o25_raw, 1.0 - o25_cal, home.short_name, away.short_name, odds_map, threshold),
-            _build_option("over_under", "O3.5", 1.0 - u35_raw, 1.0 - u35_cal, home.short_name, away.short_name, odds_map, threshold),
-            _build_option("over_under", "U3.5", u35_raw, u35_cal, home.short_name, away.short_name, odds_map, threshold),
-            _build_option("over_under", "O4.5", dc_m["over_under"]["O4.5"], g_cal.transform(dc_m["over_under"]["O4.5"]), home.short_name, away.short_name, odds_map, threshold),
-            _build_option("over_under", "U4.5", dc_m["over_under"]["U4.5"], g_cal.transform(dc_m["over_under"]["U4.5"]), home.short_name, away.short_name, odds_map, threshold),
+            _opt("over_under", "O0.5", dc_m["over_under"]["O0.5"], g_cal.transform(dc_m["over_under"]["O0.5"])),
+            _opt("over_under", "U0.5", dc_m["over_under"]["U0.5"], g_cal.transform(dc_m["over_under"]["U0.5"])),
+            _opt("over_under", "O1.5", o15_raw, o15_cal),
+            _opt("over_under", "U1.5", 1.0 - o15_raw, 1.0 - o15_cal),
+            _opt("over_under", "O2.5", o25_raw, o25_cal),
+            _opt("over_under", "U2.5", 1.0 - o25_raw, 1.0 - o25_cal),
+            _opt("over_under", "O3.5", 1.0 - u35_raw, 1.0 - u35_cal),
+            _opt("over_under", "U3.5", u35_raw, u35_cal),
+            _opt("over_under", "O4.5", dc_m["over_under"]["O4.5"], g_cal.transform(dc_m["over_under"]["O4.5"])),
+            _opt("over_under", "U4.5", dc_m["over_under"]["U4.5"], g_cal.transform(dc_m["over_under"]["U4.5"])),
         ]
 
         btts = [
-            _build_option("btts", "YES", btts_raw, btts_cal, home.short_name, away.short_name, odds_map, threshold),
-            _build_option("btts", "NO", 1.0 - btts_raw, 1.0 - btts_cal, home.short_name, away.short_name, odds_map, threshold),
+            _opt("btts", "YES", btts_raw, btts_cal),
+            _opt("btts", "NO", 1.0 - btts_raw, 1.0 - btts_cal),
         ]
 
         handicap = [
-            _build_option("handicap", sel, prob, g_cal.transform(prob), home.short_name, away.short_name, odds_map, threshold)
+            _opt("handicap", sel, prob, g_cal.transform(prob))
             for sel, prob in dc_m["handicap"].items()
         ]
 
         total_goals_band = [
-            _build_option("total_goals_band", sel, prob, g_cal.transform(prob), home.short_name, away.short_name, odds_map, threshold)
+            _opt("total_goals_band", sel, prob, g_cal.transform(prob))
             for sel, prob in dc_m["total_goals_band"].items()
         ]
 
         # HT/FT : top 6 des combinaisons les plus probables
         ht_ft_sorted = sorted(dc_out["ht_ft"].items(), key=lambda x: x[1], reverse=True)[:6]
         ht_ft = [
-            _build_option("ht_ft", sel, prob, g_cal.transform(prob), home.short_name, away.short_name, odds_map, threshold)
+            _opt("ht_ft", sel, prob, g_cal.transform(prob))
             for sel, prob in ht_ft_sorted
         ] if comp.has_halftime else []
 
@@ -407,7 +459,7 @@ class PredictionService:
                 exp_corners = 0.65 * exp_corners + 0.35 * float(feat["league_corners_avg"])
             c_probs = derive_count_markets(exp_corners, [7.5, 8.5, 9.5, 10.5], "C")
             corners_opts = [
-                _build_option("corners", k, v, g_cal.transform(v), home.short_name, away.short_name, odds_map, threshold)
+                _opt("corners", k, v, g_cal.transform(v))
                 for k, v in c_probs.items()
             ]
 
@@ -421,7 +473,7 @@ class PredictionService:
                 exp_cards = 0.70 * exp_cards + 0.30 * float(feat["league_cards_avg"])
             cd_probs = derive_count_markets(exp_cards, [2.5, 3.5, 4.5, 5.5], "CD")
             cards_opts = [
-                _build_option("cards", k, v, g_cal.transform(v), home.short_name, away.short_name, odds_map, threshold)
+                _opt("cards", k, v, g_cal.transform(v))
                 for k, v in cd_probs.items()
             ]
 
@@ -535,7 +587,7 @@ class PredictionService:
                 "corners": has_corners_data,
                 "cards": has_cards_data,
                 "shots_xg_proxy": h_ctx.get("xg_proxy_for") is not None,
-                "odds_live": bool(odds_map),
+                "odds_live": any(not src.endswith("_derived") for src in odds_source_map.values()),
                 "odds_movement": move_h is not None,
                 "referee": bool(feat.get("referee_name")),
                 "weather": match.weather_temp_c is not None,

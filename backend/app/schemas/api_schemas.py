@@ -17,6 +17,8 @@ class HealthResponse(BaseModel):
     total_teams: int
     total_matches: int
     upcoming_matches: int
+    odds_api_configured: bool = False
+    odds_preferred_bookmaker: str = "betclic_fr"
     disclaimer_fr: str
     disclaimer_en: str
 
@@ -43,6 +45,7 @@ class MarketOption(BaseModel):
     calibrated_probability: float
     odds: Optional[float] = None
     odds_is_estimated: bool = True
+    odds_bookmaker: Optional[str] = None
     confidence_tier: str  # high (>=0.80), moderate (0.65-0.79), low (<0.65)
     is_recommended: bool
 

@@ -24,3 +24,13 @@ export function roundTo100(probs: number[]): number[] {
 export function colonSep(lang: string): string {
   return lang === 'en' ? ':' : ' :'
 }
+
+export function getOddsSourceKey(bookmaker?: string | null, isEstimated?: boolean): string {
+  const bm = (bookmaker || '').toLowerCase()
+  if (bm === 'betclic_fr') return 'confidence.betclicOdd'
+  if (bm === 'betclic_fr_derived') return 'confidence.betclicDerivedOdd'
+  if (bm === 'odds_api_eu_avg') return 'confidence.euAvgOdd'
+  if (bm === 'odds_api_eu_avg_derived') return 'confidence.euDerivedOdd'
+  return isEstimated ? 'confidence.estimatedOdd' : 'confidence.liveOdd'
+}
+

@@ -28,6 +28,11 @@ class Settings(BaseSettings):
     football_data_api_token: str = ""
     odds_api_key: str = ""
     odds_api_monthly_budget: int = 450
+    odds_preferred_bookmaker: str = "betclic_fr"
+    odds_api_regions: str = "eu"  # eu inclut betclic_fr + repli moyenne EU pour 1 seul crédit/marché
+    odds_api_markets: str = "h2h,totals"  # 1/N/2 + Plus/Moins de buts (2 crédits/appel si matchs présents)
+    odds_api_leagues: str = "PL,FL1,PD,BL1,SA,CL,PPL,DED,SC0,B1,T1,G1"
+    odds_api_days_ahead: int = 3
     anthropic_api_key: str = ""
     anthropic_model: str = "claude-3-5-haiku-latest"
 

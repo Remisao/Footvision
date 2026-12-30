@@ -5,6 +5,7 @@ import { apiClient } from '../api/client'
 import type { DailyPicksResponse } from '../api/types'
 import { ConfidenceBadge } from '../components/ConfidenceBadge'
 import { LogoBadge } from '../components/LogoBadge'
+import { getOddsSourceKey } from '../utils/format'
 
 interface DailyPicksPageProps {
   onSelectMatch: (matchId: number) => void
@@ -168,6 +169,9 @@ export function DailyPicksPage({
                       })}
                     </p>
                   )}
+                  {activeCombo.picks.some((p) => p.pick.odds_bookmaker === 'betclic_fr' || p.pick.odds_bookmaker === 'betclic_fr_derived') && (
+                    <p>{t('daily.betclicSourceNote')}</p>
+                  )}
                   {activeCombo.odds_includes_estimates && <p>{t('daily.estimatedNote')}</p>}
                 </div>
               </div>
@@ -218,7 +222,7 @@ export function DailyPicksPage({
                       <span className="tabular-nums text-sm font-semibold text-ink">
                         {item.pick.odds?.toFixed(2)}{' '}
                         <span className="text-[11px] font-normal text-muted">
-                          {item.pick.odds_is_estimated ? t('confidence.estimatedOdd') : t('confidence.liveOdd')}
+                          {t(getOddsSourceKey(item.pick.odds_bookmaker, item.pick.odds_is_estimated))}
                         </span>
                       </span>
                       <button

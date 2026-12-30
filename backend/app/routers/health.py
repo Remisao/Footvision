@@ -44,6 +44,8 @@ def health_check(db: Session = Depends(get_db)) -> HealthResponse:
         total_teams=int(total_teams),
         total_matches=int(total_matches),
         upcoming_matches=int(upcoming_matches),
+        odds_api_configured=bool(settings.odds_api_key.strip()),
+        odds_preferred_bookmaker=settings.odds_preferred_bookmaker.strip().lower() or "betclic_fr",
         disclaimer_fr=(
             "Les pronostics sont des estimations statistiques, pas des garanties. "
             "Ne misez que ce que vous pouvez perdre."

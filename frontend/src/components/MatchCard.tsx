@@ -1,7 +1,7 @@
 import { ShieldAlert, ChevronRight, Home, Plane } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { MatchAnalysis } from '../api/types'
-import { formatPct, roundTo100, colonSep } from '../utils/format'
+import { formatPct, roundTo100, colonSep, getOddsSourceKey } from '../utils/format'
 import { ConfidenceBadge } from './ConfidenceBadge'
 import { LogoBadge } from './LogoBadge'
 
@@ -133,7 +133,7 @@ export function MatchCard({ match, onSelect }: MatchCardProps) {
               <span className="font-semibold">{isEn ? best.label_en : best.label_fr}</span>
               <span className="ml-1.5 whitespace-nowrap tabular-nums text-xs text-muted">
                 ({formatPct(best.calibrated_probability, lang)}
-                {best.odds ? ` | ${best.odds.toFixed(2)}` : ''})
+                {best.odds ? ` | ${best.odds.toFixed(2)} ${t(getOddsSourceKey(best.odds_bookmaker, best.odds_is_estimated))}` : ''})
               </span>
             </p>
           )}

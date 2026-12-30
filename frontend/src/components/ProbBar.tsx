@@ -42,7 +42,7 @@ export function ProbBar({
           {odds !== undefined && odds !== null && (
             <span className="text-xs text-muted">
               {odds.toFixed(2)}
-              {oddsIsEstimated && estimatedText ? ` (${estimatedText})` : ''}
+              {estimatedText ? ` (${estimatedText})` : oddsIsEstimated ? ' (est.)' : ''}
             </span>
           )}
           <span className={`text-sm ${textClass}`}>{pct.toFixed(1)} %</span>

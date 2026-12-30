@@ -50,7 +50,11 @@
     "noReliableBet": "No option available",
     "bestBet": "Highest-probability pick",
     "estimatedOdd": "estimated odds",
-    "liveOdd": "market odds"
+    "liveOdd": "market odds",
+    "betclicOdd": "Betclic odds",
+    "betclicDerivedOdd": "derived Betclic",
+    "euAvgOdd": "EU market odds",
+    "euDerivedOdd": "derived EU odds"
   },
   "match": {
     "back": "Back",
@@ -70,7 +74,7 @@
     "groupOU": "Over / Under goals",
     "groupBands": "Total goals bands",
     "groupHTFT": "Half-time / Full-time",
-    "groupHandicap": "European handicap",
+    "groupHandicap": "Handicap (goal margin)",
     "groupCorners": "Corners",
     "groupCards": "Cards",
     "unavailableTitle": "Data unavailable for this competition",
@@ -113,7 +117,8 @@
     "mainCombo": "Main combo (max 20)",
     "safeCombo": "Safe version (2–4 legs)",
     "warningIndependent": "Assumes independent outcomes: even when picking the highest-probability markets, a combined bet at odds 5 to 15 typically has only a ~5–20% real chance of winning.",
-    "estimatedNote": "Some odds are estimated (6% bookmaker margin included) until The Odds API key is configured.",
+    "estimatedNote": "Some odds are estimated (6% margin) or derived from 1X2 odds. Betclic quotes come from Betclic FR via The Odds API — always double-check exact odds on Betclic before staking.",
+    "betclicSourceNote": "Odds prioritize Betclic FR via The Odds API (no scraping). Minor differences may exist with Betclic Côte d'Ivoire — always check the final price in your Betclic app.",
     "minOddsNotMet": "Minimum odds target of {{min}} could not be reached today without sacrificing selection reliability (honest maximum achieved: {{odds}}).",
     "noPicksTitle": "No matches scheduled today"
   },

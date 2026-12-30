@@ -50,7 +50,11 @@
     "noReliableBet": "Aucune option disponible",
     "bestBet": "Pronostic le plus probable",
     "estimatedOdd": "cote estimée",
-    "liveOdd": "cote marché"
+    "liveOdd": "cote marché",
+    "betclicOdd": "cote Betclic",
+    "betclicDerivedOdd": "dérivée Betclic",
+    "euAvgOdd": "cote marché EU",
+    "euDerivedOdd": "dérivée marché EU"
   },
   "match": {
     "back": "Retour",
@@ -70,7 +74,7 @@
     "groupOU": "Plus / Moins de buts",
     "groupBands": "Tranches de buts",
     "groupHTFT": "Mi-temps / Fin de match",
-    "groupHandicap": "Handicap européen",
+    "groupHandicap": "Handicap (écart de buts)",
     "groupCorners": "Corners",
     "groupCards": "Cartons",
     "unavailableTitle": "Données indisponibles pour cette compétition",
@@ -113,7 +117,8 @@
     "mainCombo": "Combiné principal (max 20)",
     "safeCombo": "Version sécurisée (2–4 matchs)",
     "warningIndependent": "Calcul basé sur l'indépendance des matchs : même en choisissant les options les plus probables, un combiné de cote 5 à 15 a généralement moins de 10 à 20 % de chances réelles de passer.",
-    "estimatedNote": "Certaines cotes sont estimées (marge bookmaker 6 % incluse) en l'absence de clé The Odds API.",
+    "estimatedNote": "Certaines cotes sont estimées (marge 6 %) ou dérivées des cotes 1/N/2. La référence Betclic utilisée via The Odds API est Betclic FR (vérifiez toujours la cote exacte sur Betclic avant de miser).",
+    "betclicSourceNote": "Cotes récupérées en priorité via Betclic FR (The Odds API, sans scraping). Des écarts mineurs peuvent exister avec Betclic Côte d'Ivoire : vérifiez toujours la cote finale sur votre app Betclic.",
     "minOddsNotMet": "Objectif cote min. {{min}} non atteint aujourd'hui sans sacrifier la fiabilité des sélections (maximum honnête obtenu : {{odds}}).",
     "noPicksTitle": "Aucun match programmé aujourd'hui"
   },
