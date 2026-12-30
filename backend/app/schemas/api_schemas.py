@@ -373,3 +373,42 @@ class LiveBoardResponse(BaseModel):
     message_en: str
     matches: List[LiveMatchItem]
 
+
+class BrowseMatchItem(BaseModel):
+    match_id: int
+    kickoff_at: datetime
+    is_today: bool
+    status: str
+    home_team: str
+    home_team_logo_url: Optional[str] = None
+    away_team: str
+    away_team_logo_url: Optional[str] = None
+    home_goals: Optional[int] = None
+    away_goals: Optional[int] = None
+
+
+class BrowseCompetitionGroup(BaseModel):
+    code: str
+    name: str
+    country: str
+    priority: int
+    logo_url: Optional[str] = None
+    today_count: int = 0
+    total_count: int = 0
+    matches: List[BrowseMatchItem]
+
+
+class BrowseCountryGroup(BaseModel):
+    country: str
+    region: str
+    today_count: int = 0
+    total_count: int = 0
+    competitions: List[BrowseCompetitionGroup]
+
+
+class FixturesBrowseResponse(BaseModel):
+    start_date: str
+    days: int
+    total_matches: int
+    today_matches: int
+    countries: List[BrowseCountryGroup]

@@ -498,3 +498,59 @@ def test_football_crests_and_josearroyave_parsers():
     assert _thesportsdb_query_name("Coton Sport FC Garoua") == "Coton Sport Garoua"
 
 
+def test_browse_fixtures_endpoint():
+    from datetime import datetime, timedelta, timezone
+    from fastapi.testclient import TestClient
+    from app.database import Base, SessionLocal, engine
+    from app.main import app
+    from app.models.db_models import Competition, Match, Team
+
+    Base.metadata.create_all(bind=engine)
+    db = SessionLocal()
+    try:
+        comp = Competition(code="TST", name="Test League", country="Scotland", priority=2, region="Europe")
+        h = Team(name="Alpha FC", short_name="Alpha", country="Scotland")
+        a = Team(name="Beta FC", short_name="Beta", country="Scotland")
+        db.add_all([comp, h, a])
+        db.flush()
+
+        now = datetime.now(timezone.utc)
+        today_mid = datetime(now.year, now.month, now.day, 15, 0, tzinfo=timezone.utc)
+        next_week = today_mid + timedelta(days=10)
+        too_far = today_mid + timedelta(days=40)
+
+        db.add_all([
+            Match(competition_id=comp.id, season="2627", kickoff_at=today_mid, status="TIMED", home_team_id=h.id, away_team_id=a.id),
+            Match(competition_id=comp.id, season="2627", kickoff_at=next_week, status="SCHEDULED", home_team_id=a.id, away_team_id=h.id),
+            Match(competition_id=comp.id, season="2627", kickoff_at=too_far, status="SCHEDULED", home_team_id=h.id, away_team_id=a.id),
+        ])
+        db.commit()
+
+        client = TestClient(app)
+        resp = client.get(f"/api/v1/matches/browse?days=28&date={today_mid.strftime('%Y-%m-%d')}")
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["days"] == 28
+        assert body["today_matches"] >= 1
+        assert body["total_matches"] >= 2
+        scot = next((c for c in body["countries"] if c["country"] == "Scotland"), None)
+        assert scot is not None
+        tst = next((l for l in scot["competitions"] if l["code"] == "TST"), None)
+        assert tst is not None
+        assert tst["today_count"] == 1
+        assert tst["total_count"] == 2  # exclut le match à J+40
+    finally:
+        db.rollback()
+        # Nettoyage propre des lignes de test
+        from sqlalchemy import delete
+        from app.models.db_models import Competition, Match, Team
+        comp_row = db.query(Competition).filter_by(code="TST").first()
+        if comp_row:
+            db.execute(delete(Match).where(Match.competition_id == comp_row.id))
+            db.execute(delete(Team).where(Team.name.in_(["Alpha FC", "Beta FC"])))
+            db.delete(comp_row)
+            db.commit()
+        db.close()
+
+
+

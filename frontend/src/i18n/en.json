@@ -7,6 +7,25 @@
     "daily": "Daily Pick",
     "stats": "App Stats"
   },
+  "drawer": {
+    "toggleLabel": "Fixtures",
+    "openAria": "Open countries and leagues panel",
+    "closeAria": "Collapse countries and leagues panel",
+    "title": "Countries & leagues",
+    "today": "Today",
+    "fourWeeks": "4 weeks",
+    "searchPlaceholder": "Filter country, league, or team...",
+    "matchesCount_one": "{{count}} match",
+    "matchesCount_other": "{{count}} matches",
+    "loading": "Loading fixtures...",
+    "error": "Unable to load fixtures.",
+    "emptyToday": "No matches scheduled today on free feeds.",
+    "emptyRange": "No matches found for this filter.",
+    "emptyNote": "Some leagues (e.g. African leagues without free upcoming schedules or in off-season) appear once fixtures become available.",
+    "collapseAll": "Collapse all",
+    "expandAll": "Expand all",
+    "liveDot": "Live"
+  },
   "live": {
     "title": "Live scores & match stats",
     "subtitle": "Track today's fixtures, available match statistics, and 'Big chance' alerts whenever a live event feed provides them.",

@@ -603,10 +603,10 @@ class FootballDataOrgClient:
         return count
 
     def sync_all_free_competitions(self, db: Session, codes: Optional[List[str]] = None) -> Dict[str, int]:
-        """Synchronise les championnats prioritaires sur une fenêtre glissante (-120j / +21j)."""
+        """Synchronise les championnats prioritaires sur une fenêtre glissante (-120j / +28j)."""
         now = datetime.now(timezone.utc)
         date_from = (now - timedelta(days=120)).strftime("%Y-%m-%d")
-        date_to = (now + timedelta(days=21)).strftime("%Y-%m-%d")
+        date_to = (now + timedelta(days=28)).strftime("%Y-%m-%d")
         target_codes = codes or [c["code"] for c in FREE_COMPETITIONS[:10]]
         stats: Dict[str, int] = {}
         for code in target_codes:

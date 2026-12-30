@@ -359,3 +359,42 @@ export interface LiveBoardResponse {
   matches: LiveMatchItem[]
 }
 
+export interface BrowseMatchItem {
+  match_id: number
+  kickoff_at: string
+  is_today: boolean
+  status: string
+  home_team: string
+  home_team_logo_url: string | null
+  away_team: string
+  away_team_logo_url: string | null
+  home_goals: number | null
+  away_goals: number | null
+}
+
+export interface BrowseCompetitionGroup {
+  code: string
+  name: string
+  country: string
+  priority: number
+  logo_url: string | null
+  today_count: number
+  total_count: number
+  matches: BrowseMatchItem[]
+}
+
+export interface BrowseCountryGroup {
+  country: string
+  region: string
+  today_count: number
+  total_count: number
+  competitions: BrowseCompetitionGroup[]
+}
+
+export interface FixturesBrowseResponse {
+  start_date: string
+  days: number
+  total_matches: number
+  today_matches: number
+  countries: BrowseCountryGroup[]
+}

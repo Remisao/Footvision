@@ -10,10 +10,13 @@ import {
   WifiOff,
   Download,
   AlertTriangle,
+  PanelRightOpen,
+  PanelRightClose,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { apiClient } from './api/client'
 import type { HealthResponse } from './api/types'
+import { FixturesDrawer } from './components/FixturesDrawer'
 import { SearchPage } from './pages/SearchPage'
 import { LivePage } from './pages/LivePage'
 import { MatchDetailPage } from './pages/MatchDetailPage'
@@ -39,6 +42,12 @@ export function App() {
   const [isOffline, setIsOffline] = useState(!navigator.onLine)
   const [wakingServer, setWakingServer] = useState(false)
   const [installEvent, setInstallEvent] = useState<BeforeInstallPromptEvent | null>(null)
+  const [drawerOpen, setDrawerOpen] = useState(() => {
+    const saved = window.localStorage.getItem('calibre_drawer_open')
+    if (saved === 'true') return true
+    if (saved === 'false') return false
+    return window.innerWidth >= 1280
+  })
   const [dark, setDark] = useState(() => {
     const saved = window.localStorage.getItem('calibre_theme')
     if (saved) return saved === 'dark'
@@ -50,6 +59,11 @@ export function App() {
     document.documentElement.classList.toggle('dark', dark)
     window.localStorage.setItem('calibre_theme', dark ? 'dark' : 'light')
   }, [dark])
+
+  // Mémorise l'état ouvert/rabattu du volet droit
+  useEffect(() => {
+    window.localStorage.setItem('calibre_drawer_open', String(drawerOpen))
+  }, [drawerOpen])
 
   // Suivi du statut réseau pour le mode hors-ligne PWA
   useEffect(() => {
@@ -125,10 +139,10 @@ export function App() {
   ]
 
   return (
-    <div className="min-h-screen bg-bg pb-20 text-ink sm:pb-10">
+    <div className="min-h-screen bg-bg pb-20 text-ink sm:pb-0">
       {/* En-tête sticky */}
-      <header className="sticky top-0 z-30 border-b border-borderc bg-surface/95 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
+      <header className="sticky top-0 z-30 h-[61px] border-b border-borderc bg-surface/95 backdrop-blur">
+        <div className="mx-auto flex h-full max-w-[1600px] items-center justify-between gap-3 px-4 sm:px-6">
           <div className="flex items-center gap-6">
             <button
               type="button"
@@ -217,121 +231,156 @@ export function App() {
             >
               {dark ? <Sun className="h-4 w-4" aria-hidden="true" /> : <Moon className="h-4 w-4" aria-hidden="true" />}
             </button>
+
+            <button
+              type="button"
+              onClick={() => setDrawerOpen((v) => !v)}
+              aria-expanded={drawerOpen}
+              aria-label={drawerOpen ? t('drawer.closeAria') : t('drawer.openAria')}
+              title={drawerOpen ? t('drawer.closeAria') : t('drawer.openAria')}
+              className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+                drawerOpen
+                  ? 'border-accent bg-accentSoft text-accent'
+                  : 'border-borderc bg-surface2 text-ink hover:border-accent'
+              }`}
+            >
+              {drawerOpen ? (
+                <PanelRightClose className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <PanelRightOpen className="h-4 w-4" aria-hidden="true" />
+              )}
+              <span className="hidden xl:inline">{t('drawer.toggleLabel')}</span>
+            </button>
           </div>
         </div>
       </header>
 
-      {/* Bandeaux honnêtes : avertissement légal + mode démo/live + hors-ligne + réveil Render */}
-      <div className="mx-auto max-w-6xl space-y-2 px-4 pt-4 sm:px-6">
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-borderc bg-surface px-3.5 py-2 text-xs">
-          <p className="flex items-center gap-2 text-muted">
-            <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
-            <span>{t('disclaimer')}</span>
-          </p>
-          <div className="flex items-center gap-2 tabular-nums">
-            {health && (
-              <span
-                className={`rounded px-2 py-0.5 text-[11px] font-medium ${
-                  health.data_mode === 'live'
-                    ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
-                    : 'bg-amber-50 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300'
-                }`}
-              >
-                {health.data_mode === 'live' ? t('status.liveBadge') : t('status.demoBadge')}
-              </span>
+      {/* Shell principal + volet latéral droit rabattable */}
+      <div className="mx-auto flex w-full max-w-[1600px] items-start">
+        <div className="min-w-0 flex-1 sm:pb-10">
+          {/* Bandeaux honnêtes : avertissement légal + mode démo/live + hors-ligne + réveil Render */}
+          <div className="mx-auto max-w-5xl space-y-2 px-4 pt-4 sm:px-6">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-borderc bg-surface px-3.5 py-2 text-xs">
+              <p className="flex items-center gap-2 text-muted">
+                <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+                <span>{t('disclaimer')}</span>
+              </p>
+              <div className="flex items-center gap-2 tabular-nums">
+                {health && (
+                  <span
+                    className={`rounded px-2 py-0.5 text-[11px] font-medium ${
+                      health.data_mode === 'live'
+                        ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                        : 'bg-amber-50 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300'
+                    }`}
+                  >
+                    {health.data_mode === 'live' ? t('status.liveBadge') : t('status.demoBadge')}
+                  </span>
+                )}
+                {lastUpdated && (
+                  <span className="hidden text-[11px] text-muted sm:inline">
+                    {t('status.updatedAt')}{' '}
+                    {lastUpdated.toLocaleTimeString(i18n.language === 'en' ? 'en-GB' : 'fr-FR', {
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })}
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {isOffline && (
+              <div role="status" className="flex items-center gap-2 rounded-md border border-amber-700/30 bg-amber-50 px-3.5 py-2 text-xs text-amber-900 dark:border-amber-400/30 dark:bg-amber-950/40 dark:text-amber-200">
+                <WifiOff className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>{t('status.offlineBanner')}</span>
+              </div>
             )}
-            {lastUpdated && (
-              <span className="hidden text-[11px] text-muted sm:inline">
-                {t('status.updatedAt')}{' '}
-                {lastUpdated.toLocaleTimeString(i18n.language === 'en' ? 'en-GB' : 'fr-FR', {
-                  hour: '2-digit',
-                  minute: '2-digit',
-                })}
-              </span>
+
+            {wakingServer && (
+              <div role="status" className="rounded-md border border-accent/30 bg-accentSoft px-3.5 py-2 text-xs text-accent">
+                {t('status.wakingServer')}
+              </div>
             )}
           </div>
+
+          {/* Contenu principal */}
+          <main className="mx-auto max-w-5xl px-4 py-6 sm:px-6">
+            {view === 'search' && (
+              <SearchPage
+                onSelectMatch={handleOpenMatch}
+                refreshNonce={refreshNonce}
+                onSlowServer={onSlowServer}
+                onLoaded={onLoaded}
+              />
+            )}
+            {view === 'live' && (
+              <LivePage
+                onSelectMatch={handleOpenMatch}
+                refreshNonce={refreshNonce}
+                onSlowServer={onSlowServer}
+                onLoaded={onLoaded}
+              />
+            )}
+            {view === 'daily' && (
+              <DailyPicksPage
+                onSelectMatch={handleOpenMatch}
+                refreshNonce={refreshNonce}
+                onSlowServer={onSlowServer}
+                onLoaded={onLoaded}
+              />
+            )}
+            {view === 'stats' && (
+              <AppStatsPage
+                refreshNonce={refreshNonce}
+                onSlowServer={onSlowServer}
+                onLoaded={onLoaded}
+              />
+            )}
+            {view === 'match' && selectedMatchId !== null && (
+              <MatchDetailPage
+                matchId={selectedMatchId}
+                onBack={() => setView(prevView)}
+                refreshNonce={refreshNonce}
+                onSlowServer={onSlowServer}
+                onLoaded={onLoaded}
+              />
+            )}
+          </main>
+
+          <footer className="mx-auto max-w-5xl px-4 pb-6 pt-2 text-center text-[11px] text-muted sm:px-6">
+            Logos :{' '}
+            <a href="https://www.football-data.org" target="_blank" rel="noopener noreferrer" className="underline hover:text-ink">
+              football-data.org
+            </a>{' '}
+            ·{' '}
+            <a href="https://football-logos.cc" target="_blank" rel="noopener noreferrer" className="underline hover:text-ink">
+              football-logos.cc
+            </a>{' '}
+            ·{' '}
+            <a href="https://github.com/football-logos/football-crests" target="_blank" rel="noopener noreferrer" className="underline hover:text-ink">
+              football-crests
+            </a>{' '}
+            ·{' '}
+            <a href="https://github.com/JoseArroyave/football-logos" target="_blank" rel="noopener noreferrer" className="underline hover:text-ink">
+              JoseArroyave (MIT)
+            </a>{' '}
+            ·{' '}
+            <a href="https://www.thesportsdb.com" target="_blank" rel="noopener noreferrer" className="underline hover:text-ink">
+              TheSportsDB
+            </a>
+          </footer>
         </div>
 
-        {isOffline && (
-          <div role="status" className="flex items-center gap-2 rounded-md border border-amber-700/30 bg-amber-50 px-3.5 py-2 text-xs text-amber-900 dark:border-amber-400/30 dark:bg-amber-950/40 dark:text-amber-200">
-            <WifiOff className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>{t('status.offlineBanner')}</span>
-          </div>
-        )}
-
-        {wakingServer && (
-          <div role="status" className="rounded-md border border-accent/30 bg-accentSoft px-3.5 py-2 text-xs text-accent">
-            {t('status.wakingServer')}
-          </div>
-        )}
+        {/* Volet latéral droit rabattable : pays, championnats et matchs Jour J / 4 semaines */}
+        <FixturesDrawer
+          open={drawerOpen}
+          onToggle={() => setDrawerOpen((v) => !v)}
+          onClose={() => setDrawerOpen(false)}
+          onSelectMatch={handleOpenMatch}
+          selectedMatchId={view === 'match' ? selectedMatchId : null}
+          refreshNonce={refreshNonce}
+        />
       </div>
-
-      {/* Contenu principal */}
-      <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
-        {view === 'search' && (
-          <SearchPage
-            onSelectMatch={handleOpenMatch}
-            refreshNonce={refreshNonce}
-            onSlowServer={onSlowServer}
-            onLoaded={onLoaded}
-          />
-        )}
-        {view === 'live' && (
-          <LivePage
-            onSelectMatch={handleOpenMatch}
-            refreshNonce={refreshNonce}
-            onSlowServer={onSlowServer}
-            onLoaded={onLoaded}
-          />
-        )}
-        {view === 'daily' && (
-          <DailyPicksPage
-            onSelectMatch={handleOpenMatch}
-            refreshNonce={refreshNonce}
-            onSlowServer={onSlowServer}
-            onLoaded={onLoaded}
-          />
-        )}
-        {view === 'stats' && (
-          <AppStatsPage
-            refreshNonce={refreshNonce}
-            onSlowServer={onSlowServer}
-            onLoaded={onLoaded}
-          />
-        )}
-        {view === 'match' && selectedMatchId !== null && (
-          <MatchDetailPage
-            matchId={selectedMatchId}
-            onBack={() => setView(prevView)}
-            refreshNonce={refreshNonce}
-            onSlowServer={onSlowServer}
-            onLoaded={onLoaded}
-          />
-        )}
-      </main>
-
-      <footer className="mx-auto max-w-6xl px-4 pb-6 pt-2 text-center text-[11px] text-muted sm:px-6">
-        Logos :{' '}
-        <a href="https://www.football-data.org" target="_blank" rel="noopener noreferrer" className="underline hover:text-ink">
-          football-data.org
-        </a>{' '}
-        ·{' '}
-        <a href="https://football-logos.cc" target="_blank" rel="noopener noreferrer" className="underline hover:text-ink">
-          football-logos.cc
-        </a>{' '}
-        ·{' '}
-        <a href="https://github.com/football-logos/football-crests" target="_blank" rel="noopener noreferrer" className="underline hover:text-ink">
-          football-crests
-        </a>{' '}
-        ·{' '}
-        <a href="https://github.com/JoseArroyave/football-logos" target="_blank" rel="noopener noreferrer" className="underline hover:text-ink">
-          JoseArroyave (MIT)
-        </a>{' '}
-        ·{' '}
-        <a href="https://www.thesportsdb.com" target="_blank" rel="noopener noreferrer" className="underline hover:text-ink">
-          TheSportsDB
-        </a>
-      </footer>
 
       {/* Barre de navigation mobile fixe en bas */}
       <nav

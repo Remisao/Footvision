@@ -7,6 +7,25 @@
     "daily": "Pari du jour",
     "stats": "Statistiques"
   },
+  "drawer": {
+    "toggleLabel": "Calendrier",
+    "openAria": "Ouvrir le volet pays et championnats",
+    "closeAria": "Rabattre le volet pays et championnats",
+    "title": "Pays & championnats",
+    "today": "Jour J",
+    "fourWeeks": "4 semaines",
+    "searchPlaceholder": "Filtrer pays, ligue ou équipe...",
+    "matchesCount_one": "{{count}} match",
+    "matchesCount_other": "{{count}} matchs",
+    "loading": "Chargement du calendrier...",
+    "error": "Impossible de charger le calendrier.",
+    "emptyToday": "Aucun match programmé aujourd'hui sur les flux gratuits.",
+    "emptyRange": "Aucun match trouvé pour ce filtre.",
+    "emptyNote": "Certains championnats (ex. ligues africaines hors calendrier gratuit ou en intersaison) apparaissent dès que leurs matchs à venir sont publiés.",
+    "collapseAll": "Tout replier",
+    "expandAll": "Tout ouvrir",
+    "liveDot": "En cours"
+  },
   "live": {
     "title": "Scores & statistiques en direct",
     "subtitle": "Suivez les matchs du jour, les statistiques disponibles et les alertes « Grosse occasion » dès qu'un flux live les fournit.",
