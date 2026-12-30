@@ -2,8 +2,8 @@ name: Collecte quotidienne & pronostics
 
 on:
   schedule:
-    # Tous les jours à 06h00 UTC (avant les matchs de la journée)
-    - cron: '0 6 * * *'
+    # Tous les jours à 00h00 UTC (00h00 heure d'Abidjan / Côte d'Ivoire), puis rafraîchissement à 06h00 UTC
+    - cron: '0 0,6 * * *'
   workflow_dispatch: # Permet aussi un lancement manuel depuis GitHub
 
 permissions:

@@ -170,7 +170,8 @@
     "estimatedNote": "Some odds are estimated (6% margin) or derived from 1X2 odds. Betclic quotes come from Betclic FR via The Odds API — always double-check exact odds on Betclic before staking.",
     "betclicSourceNote": "Odds prioritize Betclic FR via The Odds API (no scraping). Minor differences may exist with Betclic Côte d'Ivoire — always check the final price in your Betclic app.",
     "minOddsNotMet": "Minimum odds target of {{min}} could not be reached today without sacrificing even more reliability (maximum achieved: {{odds}}).",
-    "noPicksTitle": "No matches scheduled today"
+    "noPicksTitle": "No matches scheduled today",
+    "autoMidnightNote": "Automatically refreshes every day at 00:00 UTC (Abidjan time)."
   },
   "stats": {
     "title": "App Statistics",

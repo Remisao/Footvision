@@ -170,7 +170,8 @@
     "estimatedNote": "Certaines cotes sont estimées (marge 6 %) ou dérivées des cotes 1/N/2. La référence Betclic utilisée via The Odds API est Betclic FR (vérifiez toujours la cote exacte sur Betclic avant de miser).",
     "betclicSourceNote": "Cotes récupérées en priorité via Betclic FR (The Odds API, sans scraping). Des écarts mineurs peuvent exister avec Betclic Côte d'Ivoire : vérifiez toujours la cote finale sur votre app Betclic.",
     "minOddsNotMet": "Objectif cote min. {{min}} non atteint aujourd'hui sans sacrifier encore plus la fiabilité (maximum obtenu : {{odds}}).",
-    "noPicksTitle": "Aucun match programmé aujourd'hui"
+    "noPicksTitle": "Aucun match programmé aujourd'hui",
+    "autoMidnightNote": "Renouvelé automatiquement chaque jour à 00h00 (UTC / heure d'Abidjan)."
   },
   "stats": {
     "title": "Statistiques de l'app",

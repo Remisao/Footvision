@@ -50,7 +50,7 @@ class Settings(BaseSettings):
 
     # Cache HTTP interne (en secondes) pour protéger les quotas gratuits
     cache_ttl_fixtures_sec: int = 3600 * 6
-    cache_ttl_odds_sec: int = 3600 * 12
+    cache_ttl_odds_sec: int = 3600 * 20
     cache_ttl_weather_sec: int = 3600 * 6
 
     # Chemin des modèles ML entraînés

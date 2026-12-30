@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { ShieldAlert, ShieldCheck, AlertTriangle, Calendar, ChevronRight } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { ShieldAlert, ShieldCheck, AlertTriangle, Calendar, ChevronRight, Clock } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { apiClient } from '../api/client'
 import type { DailyPicksResponse } from '../api/types'
@@ -16,6 +16,10 @@ interface DailyPicksPageProps {
 
 type ComboMode = 'main' | '15_25' | '25_35' | '100_plus' | 'safe'
 
+function getTodayUtc(): string {
+  return new Date().toISOString().slice(0, 10)
+}
+
 function formatCombinedProb(prob: number, isEn: boolean): string {
   const pct = prob * 100
   const digits = pct < 0.1 ? 3 : pct < 1 ? 2 : 1
@@ -30,12 +34,40 @@ export function DailyPicksPage({
 }: DailyPicksPageProps) {
   const { t, i18n } = useTranslation()
   const isEn = i18n.language === 'en'
-  const todayUtc = new Date().toISOString().slice(0, 10)
-  const [date, setDate] = useState(todayUtc)
+  const [date, setDate] = useState(getTodayUtc)
+  const [followToday, setFollowToday] = useState(true)
   const [mode, setMode] = useState<ComboMode>('main')
   const [data, setData] = useState<DailyPicksResponse | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(false)
+  const lastTodayRef = useRef(getTodayUtc())
+
+  // Bascule automatiquement sur le nouveau « Pari du jour » à 00h00 UTC (= 00h00 Abidjan)
+  useEffect(() => {
+    if (!followToday) return
+
+    const syncToToday = () => {
+      const nowToday = getTodayUtc()
+      if (nowToday !== lastTodayRef.current) {
+        lastTodayRef.current = nowToday
+        setDate(nowToday)
+      }
+    }
+
+    const now = new Date()
+    const nextMidnight = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1, 0, 0, 5)
+    const delayMs = Math.max(1000, nextMidnight - now.getTime())
+    const timer = window.setTimeout(syncToToday, delayMs)
+
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') syncToToday()
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      window.clearTimeout(timer)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
+  }, [followToday, date])
 
   useEffect(() => {
     let active = true
@@ -105,6 +137,10 @@ export function DailyPicksPage({
             {t('daily.title')}
           </h1>
           <p className="mt-1 max-w-2xl text-sm text-muted">{t('daily.subtitle')}</p>
+          <p className="mt-1.5 inline-flex items-center gap-1.5 text-xs font-medium text-accent">
+            <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>{t('daily.autoMidnightNote')}</span>
+          </p>
         </div>
 
         <label className="flex flex-col gap-1 text-xs text-muted">
@@ -115,7 +151,11 @@ export function DailyPicksPage({
           <input
             type="date"
             value={date}
-            onChange={(e) => setDate(e.target.value)}
+            onChange={(e) => {
+              const nextDate = e.target.value
+              setDate(nextDate)
+              setFollowToday(nextDate === getTodayUtc())
+            }}
             className="rounded-md border border-borderc bg-surface px-3 py-2 text-sm text-ink tabular-nums"
           />
         </label>
