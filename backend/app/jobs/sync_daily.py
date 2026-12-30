@@ -15,7 +15,12 @@ from app.models.db_models import Match
 from app.services.ingestion.cache import purge_expired_cache
 from app.services.ingestion.football_data_co_uk import CO_UK_LEAGUE_CODES, sync_recent_co_uk_seasons
 from app.services.ingestion.football_data_org import FootballDataOrgClient, deduplicate_teams
-from app.services.ingestion.logos import backfill_logos_from_thesportsdb, sync_logos_from_sitemap
+from app.services.ingestion.logos import (
+    backfill_logos_from_thesportsdb,
+    sync_logos_from_football_crests,
+    sync_logos_from_josearroyave,
+    sync_logos_from_sitemap,
+)
 from app.services.ingestion.odds_api import OddsApiClient
 from app.services.ingestion.openfootball import sync_openfootball_upcoming
 from app.services.ingestion.weather_open_meteo import fetch_match_weather
@@ -53,12 +58,22 @@ def main() -> None:
         of_stats = sync_openfootball_upcoming(db, days_ahead=35)
         logger.info("Résultat synchro openfootball : %s", of_stats)
 
-        # Enrichissement légal des logos manquants (football-logos.cc sitemap + repli prudent TheSportsDB)
+        # Enrichissement légal des logos manquants (3 dépôts ouverts + repli prudent TheSportsDB)
         try:
             logo_stats = sync_logos_from_sitemap(db)
             logger.info("Logos football-logos.cc : %s", logo_stats)
         except Exception as exc:
             logger.warning("Erreur logos football-logos.cc : %s", exc)
+        try:
+            crests_stats = sync_logos_from_football_crests(db)
+            logger.info("Logos football-crests : %s", crests_stats)
+        except Exception as exc:
+            logger.warning("Erreur logos football-crests : %s", exc)
+        try:
+            jose_stats = sync_logos_from_josearroyave(db)
+            logger.info("Logos JoseArroyave (MIT SVG) : %s", jose_stats)
+        except Exception as exc:
+            logger.warning("Erreur logos JoseArroyave : %s", exc)
         try:
             tsdb_logos = backfill_logos_from_thesportsdb(db, max_teams=20, delay_sec=3.5)
             logger.info("Logos TheSportsDB : %d ajoutés", tsdb_logos)

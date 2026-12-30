@@ -320,6 +320,14 @@ export function App() {
           football-logos.cc
         </a>{' '}
         ·{' '}
+        <a href="https://github.com/football-logos/football-crests" target="_blank" rel="noopener noreferrer" className="underline hover:text-ink">
+          football-crests
+        </a>{' '}
+        ·{' '}
+        <a href="https://github.com/JoseArroyave/football-logos" target="_blank" rel="noopener noreferrer" className="underline hover:text-ink">
+          JoseArroyave (MIT)
+        </a>{' '}
+        ·{' '}
         <a href="https://www.thesportsdb.com" target="_blank" rel="noopener noreferrer" className="underline hover:text-ink">
           TheSportsDB
         </a>

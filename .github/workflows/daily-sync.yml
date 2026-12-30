@@ -35,4 +35,5 @@ jobs:
           AUTO_SEED_DEMO: 'false'
           FOOTBALL_DATA_API_TOKEN: ${{ secrets.FOOTBALL_DATA_API_TOKEN }}
           ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: python -m app.jobs.sync_daily

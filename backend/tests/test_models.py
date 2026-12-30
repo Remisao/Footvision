@@ -457,6 +457,44 @@ def test_logo_sitemap_parser_and_matching():
     assert _thesportsdb_country_matches("South Sudan", "Saudi Arabia") is False
 
 
+def test_football_crests_and_josearroyave_parsers():
+    from app.services.ingestion.logos import (
+        COUNTRY_TO_CRESTS_CC,
+        _match_in_club_map,
+        _thesportsdb_query_name,
+        parse_football_crests_index,
+        parse_josearroyave_tree,
+    )
 
+    assert "Cameroon" not in COUNTRY_TO_CRESTS_CC  # cam = Cambodge dans football-crests
+
+    crests_idx = {
+        "clubs/civ/asec-mimosas.png": "/clubs/civ/asec-mimosas.png",
+        "clubs/nga/nga-remo-stars.webp": "/clubs/nga/nga-remo-stars.webp",
+        "clubs/nga/remo-stars.png": "/clubs/nga/remo-stars.png",
+        "clubs/nga/hist-jasper-united-123.png": "/clubs/nga/hist-jasper-united-123.png",
+        "clubs/sco/st-mirren-fc.png": "/clubs/sco/st-mirren-fc.png",
+        "clubs/sen/casa-sports.png": "/clubs/sen/casa-sports.png",
+        "clubs/rsa/kaizer-chiefs.png": "/clubs/rsa/kaizer-chiefs.png",
+    }
+    cmap, _ = parse_football_crests_index(crests_idx)
+    assert _match_in_club_map("ASEC Mimosas", "ASEC", ["civ"], [], cmap).endswith("clubs/civ/asec-mimosas.png")
+    # Préfère .png à .webp
+    assert _match_in_club_map("Remo Stars FC", "Remo Stars", ["nga"], [], cmap).endswith("clubs/nga/remo-stars.png")
+    assert _match_in_club_map("St Mirren", "St Mirren", ["sco"], [], cmap).endswith("clubs/sco/st-mirren-fc.png")
+    assert _match_in_club_map("Casa Sports (Ziguinchor)", "Casa Sports", ["sen"], [], cmap).endswith("clubs/sen/casa-sports.png")
+    assert _match_in_club_map("Kaizer Chiefs", "Kaizer", ["rsa"], [], cmap).endswith("clubs/rsa/kaizer-chiefs.png")
+    # Historique ignoré
+    assert _match_in_club_map("Jasper United", "Jasper", ["nga"], [], cmap) is None
+
+    jmap, _ = parse_josearroyave_tree([
+        "logos/tanzania/Young_Africans.svg",
+        "logos/tanzania/Tanzania_National_Team.svg",
+        "logos/scotland/Aberdeen.svg",
+        "logos/scotland/St._Mirren.svg",
+    ])
+    assert _match_in_club_map("Young Africans SC", "Young Africans", ["tanzania"], [], jmap).endswith("Young_Africans.svg")
+    assert _match_in_club_map("Aberdeen", "Aberdeen", ["scotland"], [], jmap).endswith("Aberdeen.svg")
+    assert _thesportsdb_query_name("Coton Sport FC Garoua") == "Coton Sport Garoua"
 
 
