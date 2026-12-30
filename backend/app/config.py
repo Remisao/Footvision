@@ -33,8 +33,9 @@ class Settings(BaseSettings):
 
     # Seuils de fiabilité et contraintes du Pari du jour
     confidence_threshold: float = 0.80
-    max_daily_picks: int = 10
-    max_combined_odds: float = 5.0
+    max_daily_picks: int = 20
+    min_combined_odds: float = 5.0
+    max_combined_odds: float = 15.0
     safe_combo_min: int = 2
     safe_combo_max: int = 4
 

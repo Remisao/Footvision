@@ -171,6 +171,7 @@ class ComboSummary(BaseModel):
     combined_odds: float
     odds_includes_estimates: bool
     real_combined_probability: float
+    min_odds_met: bool = True
     picks: List[DailyPickItem]
 
 
@@ -179,7 +180,9 @@ class DailyPicksResponse(BaseModel):
     analyzed_matches_count: int
     reliable_matches_count: int
     confidence_threshold: float
-    max_combined_odds: float
+    min_combined_odds: float = 5.0
+    max_combined_odds: float = 15.0
+    max_daily_picks: int = 20
     status: str  # "picks_found" ou "no_reliable_picks"
     message_fr: str
     message_en: str

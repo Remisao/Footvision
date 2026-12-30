@@ -106,7 +106,11 @@ export function DailyPicksPage({
               <p className="mt-1 text-2xl font-semibold text-ink">
                 {activeCombo ? activeCombo.combined_odds.toFixed(2) : '—'}
               </p>
-              <p className="text-[11px] text-muted">max {data.max_combined_odds.toFixed(2)}</p>
+              <p className="text-[11px] text-muted">
+                {mode === 'main'
+                  ? `min ${(data.min_combined_odds ?? 5).toFixed(2)} – max ${data.max_combined_odds.toFixed(2)}`
+                  : `max ${data.max_combined_odds.toFixed(2)}`}
+              </p>
             </div>
             <div className="rounded-lg border border-borderc bg-surface p-4 tabular-nums">
               <p className="text-xs text-muted">{t('daily.realProb')}</p>
@@ -156,6 +160,14 @@ export function DailyPicksPage({
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                 <div className="space-y-1">
                   <p>{t('daily.warningIndependent')}</p>
+                  {mode === 'main' && activeCombo.min_odds_met === false && (
+                    <p className="font-medium">
+                      {t('daily.minOddsNotMet', {
+                        min: (data.min_combined_odds ?? 5).toFixed(2),
+                        odds: activeCombo.combined_odds.toFixed(2),
+                      })}
+                    </p>
+                  )}
                   {activeCombo.odds_includes_estimates && <p>{t('daily.estimatedNote')}</p>}
                 </div>
               </div>

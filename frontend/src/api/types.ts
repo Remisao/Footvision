@@ -163,6 +163,7 @@ export interface ComboSummary {
   combined_odds: number
   odds_includes_estimates: boolean
   real_combined_probability: number
+  min_odds_met?: boolean
   picks: DailyPickItem[]
 }
 
@@ -171,7 +172,9 @@ export interface DailyPicksResponse {
   analyzed_matches_count: number
   reliable_matches_count: number
   confidence_threshold: number
+  min_combined_odds?: number
   max_combined_odds: number
+  max_daily_picks?: number
   status: 'picks_found' | 'no_reliable_picks'
   message_fr: string
   message_en: string

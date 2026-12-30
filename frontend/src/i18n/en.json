@@ -91,16 +91,17 @@
   },
   "daily": {
     "title": "Daily Pick",
-    "subtitle": "Up to 10 daily matches reaching at least 80% calibrated probability across all markets, capped at combined odds ≤ 5.",
+    "subtitle": "Up to 20 daily matches reaching at least 80% calibrated probability across all markets, targeting combined odds between 5 and 15.",
     "dateLabel": "Date (UTC)",
     "analyzed": "Matches analyzed",
     "reliable": "≥ 80% found",
     "combinedOdds": "Total combined odds",
     "realProb": "Real combined probability",
-    "mainCombo": "Main combo (max 10)",
+    "mainCombo": "Main combo (max 20)",
     "safeCombo": "Safe version (2–4 legs)",
-    "warningIndependent": "Assumes independent outcomes: even ten 85% legs yield only ~20% real combined probability.",
+    "warningIndependent": "Assumes independent outcomes: even when every leg is ≥ 80%, a combined bet at odds 5 to 15 typically has only a ~5–20% real chance of winning.",
     "estimatedNote": "Some odds are estimated (6% bookmaker margin included) until The Odds API key is configured.",
+    "minOddsNotMet": "Minimum odds target of {{min}} could not be reached today without dropping below 80% confidence (honest maximum achieved: {{odds}}).",
     "noPicksTitle": "No reliable pick today"
   },
   "stats": {

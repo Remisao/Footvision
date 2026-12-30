@@ -81,13 +81,16 @@ def test_api_end_to_end():
         detail = client.get(f"/api/v1/matches/{mid}/analysis")
         assert detail.status_code == 200
 
-        # 6. Pari du jour (contrainte cote totale <= 5)
+        # 6. Pari du jour (contrainte max 20 matchs, cote totale <= 15)
         daily = client.get("/api/v1/daily-picks")
         assert daily.status_code == 200
         d_data = daily.json()
+        assert d_data["min_combined_odds"] == 5.0
+        assert d_data["max_combined_odds"] == 15.0
+        assert d_data["max_daily_picks"] == 20
         if d_data["main_combo"] is not None:
-            assert d_data["main_combo"]["picks_count"] <= 10
-            assert d_data["main_combo"]["combined_odds"] <= 5.0
+            assert d_data["main_combo"]["picks_count"] <= 20
+            assert d_data["main_combo"]["combined_odds"] <= 15.0
             for p in d_data["main_combo"]["picks"]:
                 assert p["pick"]["calibrated_probability"] >= 0.80
 
@@ -99,3 +102,44 @@ def test_api_end_to_end():
         assert len(s_data["by_competition"]) > 0
         assert len(s_data["by_market"]) > 0
         assert s_data["active_model"] is not None
+
+
+def test_daily_combo_upgrades_toward_min_odds():
+    from datetime import datetime, timezone
+    from app.services.daily_picks import _build_main_combo_with_range
+
+    def make_candidate(mid: int):
+        low_opt = {
+            "market": "over_under", "selection": "O0.5", "label_fr": "Plus de 0.5",
+            "label_en": "Over 0.5", "raw_probability": 0.92, "calibrated_probability": 0.92,
+            "odds": 1.08, "odds_is_estimated": True, "confidence_tier": "high", "is_recommended": True,
+        }
+        hi_opt = {
+            "market": "over_under", "selection": "O1.5", "label_fr": "Plus de 1.5",
+            "label_en": "Over 1.5", "raw_probability": 0.82, "calibrated_probability": 0.82,
+            "odds": 1.24, "odds_is_estimated": True, "confidence_tier": "high", "is_recommended": True,
+        }
+        return {
+            "match_id": mid, "kickoff_at": datetime.now(timezone.utc),
+            "competition_code": "PL", "competition_name": "Premier League", "competition_logo_url": None,
+            "home_team": f"H{mid}", "home_team_logo_url": None, "away_team": f"A{mid}", "away_team_logo_url": None,
+            "pick": low_opt, "eligible_options": [low_opt, hi_opt],
+            "expected_home_goals": 1.8, "expected_away_goals": 0.9,
+            "base_expl_fr": "Test. Marché retenu : Plus de 0.5 (92 %).",
+            "base_expl_en": "Test. Top selection: Over 0.5 (92%).",
+            "is_demo": True,
+        }
+
+    # 12 matchs avec option de repli 1.24 (>= 80 %) -> doit atteindre la zone [5.0 ; 15.0]
+    combo = _build_main_combo_with_range([make_candidate(i) for i in range(12)], min_odds=5.0, max_odds=15.0, max_picks=20)
+    assert combo is not None
+    assert combo["min_odds_met"] is True
+    assert 5.0 <= combo["combined_odds"] <= 15.0
+    assert combo["picks_count"] <= 20
+    assert all(p["pick"]["calibrated_probability"] >= 0.80 for p in combo["picks"])
+
+    # Seulement 2 matchs -> impossible d'atteindre 5.0 honnêtement -> min_odds_met=False
+    small = _build_main_combo_with_range([make_candidate(i) for i in range(2)], min_odds=5.0, max_odds=15.0, max_picks=20)
+    assert small is not None
+    assert small["min_odds_met"] is False
+    assert small["combined_odds"] < 5.0
