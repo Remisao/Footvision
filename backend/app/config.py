@@ -32,6 +32,7 @@ class Settings(BaseSettings):
     anthropic_model: str = "claude-3-5-haiku-latest"
 
     # Contraintes de sélection (plus de blocage rigide à 80 % : priorité aux probabilités maximales)
+    enforce_confidence_threshold: bool = False
     confidence_threshold: float = 0.0
     combo_swap_min_prob: float = 0.65
     max_daily_picks: int = 20

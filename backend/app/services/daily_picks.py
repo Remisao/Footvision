@@ -220,7 +220,7 @@ def generate_daily_picks(db: Session, target_date_str: Optional[str] = None) -> 
     ).unique().all()
 
     data_mode = "demo" if (matches and all(m.is_demo for m in matches)) else ("live" if matches else "empty")
-    threshold = settings.confidence_threshold
+    threshold = settings.confidence_threshold if settings.enforce_confidence_threshold else 0.0
     swap_min_prob = settings.combo_swap_min_prob
     min_odds = settings.min_combined_odds
     max_odds = settings.max_combined_odds

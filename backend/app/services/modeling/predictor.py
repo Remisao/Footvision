@@ -450,7 +450,11 @@ class PredictionService:
         all_candidates = one_x_two + double_chance + over_under + btts + handicap + corners_opts + cards_opts
         all_candidates.sort(key=lambda o: o["calibrated_probability"], reverse=True)
         best_bet = all_candidates[0] if all_candidates else None
-        has_reliable = bool(best_bet) if threshold <= 0 else bool(best_bet and best_bet["calibrated_probability"] >= threshold)
+        has_reliable = (
+            bool(best_bet and best_bet["calibrated_probability"] >= threshold)
+            if self.settings.enforce_confidence_threshold
+            else bool(best_bet)
+        )
 
         expl_fr, expl_en = build_deterministic_explanations(
             home_name=home.short_name,

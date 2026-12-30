@@ -18,4 +18,4 @@ services:
       - key: CORS_ORIGINS
         sync: false # ex: https://votre-app.pages.dev
       - key: CONFIDENCE_THRESHOLD
-        value: '0.80'
+        value: '0.0'
