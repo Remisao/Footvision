@@ -191,7 +191,7 @@ export function MatchDetailPage({
         <div className="mt-5 flex flex-col gap-3 rounded-md border border-borderc bg-surface2 p-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="space-y-1">
             <p className="text-xs text-muted">{t('confidence.bestBet')}</p>
-            {match.has_reliable_bet && best ? (
+            {best ? (
               <p className="text-base font-semibold text-ink">
                 {isEn ? best.label_en : best.label_fr}{' '}
                 <span className="tabular-nums text-accent">
@@ -203,11 +203,6 @@ export function MatchDetailPage({
               <p className="flex items-center gap-1.5 text-base font-semibold text-ink">
                 <ShieldAlert className="h-4 w-4 text-muted" aria-hidden="true" />
                 {t('confidence.noReliableBet')}
-                {best && (
-                  <span className="text-xs font-normal text-muted">
-                    ({isEn ? best.label_en : best.label_fr}: {Math.round(best.calibrated_probability * 100)} %)
-                  </span>
-                )}
               </p>
             )}
           </div>

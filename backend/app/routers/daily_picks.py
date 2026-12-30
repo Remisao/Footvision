@@ -1,4 +1,4 @@
-"""Endpoint du Pari du jour (seuil >= 80 %, cote totale <= 5)."""
+"""Endpoint du Pari du jour (probabilités maximales, cote cible 5–15, max 20 matchs)."""
 
 from typing import Optional
 
@@ -12,7 +12,7 @@ from app.services.daily_picks import generate_daily_picks
 router = APIRouter(prefix="/daily-picks", tags=["Pari du jour"])
 
 
-@router.get("", response_model=DailyPicksResponse, summary="Sélection du jour (max 10 matchs >= 80 %, cote <= 5)")
+@router.get("", response_model=DailyPicksResponse, summary="Sélection du jour (max 20 matchs, fiabilité maximale, cote 5–15)")
 def get_daily_picks(
     date: Optional[str] = Query(
         default=None,

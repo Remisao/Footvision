@@ -47,7 +47,7 @@ def test_api_end_to_end():
         assert health.status_code == 200
         h_data = health.json()
         assert h_data["status"] == "ok"
-        assert h_data["confidence_threshold"] == 0.80
+        assert h_data["confidence_threshold"] == 0.0
         assert h_data["total_teams"] >= 10
 
         # 2. Recherche d'équipe (autocomplétion)
@@ -70,18 +70,17 @@ def test_api_end_to_end():
         assert "pari sûr" not in first_match["explanation_fr"].lower()
         assert "100 %" not in first_match["explanation_fr"]
 
-        # 4. Vérification du seuil >= 80 %
-        if first_match["has_reliable_bet"]:
-            assert first_match["best_bet"]["calibrated_probability"] >= 0.80
-        else:
-            assert "pas de pari assez fiable" in first_match["explanation_fr"].lower()
+        # 4. Plus de blocage rigide à 80 % : meilleure option toujours affichée
+        assert first_match["has_reliable_bet"] is True
+        assert first_match["best_bet"] is not None
+        assert "pas de pari assez fiable" not in first_match["explanation_fr"].lower()
 
         # 5. Analyse détaillée
         mid = first_match["match_id"]
         detail = client.get(f"/api/v1/matches/{mid}/analysis")
         assert detail.status_code == 200
 
-        # 6. Pari du jour (contrainte max 20 matchs, cote totale <= 15)
+        # 6. Pari du jour (contrainte max 20 matchs, cote totale <= 15, tri fiabilité décroissante)
         daily = client.get("/api/v1/daily-picks")
         assert daily.status_code == 200
         d_data = daily.json()
@@ -91,8 +90,9 @@ def test_api_end_to_end():
         if d_data["main_combo"] is not None:
             assert d_data["main_combo"]["picks_count"] <= 20
             assert d_data["main_combo"]["combined_odds"] <= 15.0
-            for p in d_data["main_combo"]["picks"]:
-                assert p["pick"]["calibrated_probability"] >= 0.80
+        if d_data["safe_combo"] is not None:
+            safe_probs = [p["pick"]["calibrated_probability"] for p in d_data["safe_combo"]["picks"]]
+            assert safe_probs == sorted(safe_probs, reverse=True)
 
         # 7. Statistiques de l'app
         stats = client.get("/api/v1/stats")

@@ -31,11 +31,11 @@
     "viewAnalysis": "Analyse complète"
   },
   "confidence": {
-    "high": "Confiance élevée (≥ 80 %)",
-    "moderate": "Informatif (65–79 %)",
-    "low": "Incertain (< 65 %)",
-    "noReliableBet": "Pas de pari assez fiable",
-    "bestBet": "Meilleur pari du match",
+    "high": "Très élevée (≥ 80 %)",
+    "moderate": "Élevée (65–79 %)",
+    "low": "Modérée / incertaine (< 65 %)",
+    "noReliableBet": "Aucune option disponible",
+    "bestBet": "Pronostic le plus probable",
     "estimatedOdd": "cote estimée",
     "liveOdd": "cote marché"
   },
@@ -91,28 +91,28 @@
   },
   "daily": {
     "title": "Pari du jour",
-    "subtitle": "Sélection quotidienne maximale de 20 matchs atteignant au moins 80 % de probabilité calibrée, tous marchés confondus, avec une cote combinée cible entre 5 et 15.",
+    "subtitle": "Sélection maximale de 20 matchs classés par probabilité calibrée la plus élevée (tous marchés confondus), avec une cote combinée cible entre 5 et 15.",
     "dateLabel": "Date (UTC)",
     "analyzed": "Matchs analysés",
-    "reliable": "≥ 80 % trouvés",
+    "reliable": "Sélectionnés",
     "combinedOdds": "Cote totale combinée",
     "realProb": "Probabilité réelle du combiné",
     "mainCombo": "Combiné principal (max 20)",
     "safeCombo": "Version sécurisée (2–4 matchs)",
-    "warningIndependent": "Calcul basé sur l'indépendance des matchs : même avec des paris ≥ 80 %, un combiné de cote 5 à 15 a généralement moins de 10 à 20 % de chances réelles de passer.",
+    "warningIndependent": "Calcul basé sur l'indépendance des matchs : même en choisissant les options les plus probables, un combiné de cote 5 à 15 a généralement moins de 10 à 20 % de chances réelles de passer.",
     "estimatedNote": "Certaines cotes sont estimées (marge bookmaker 6 % incluse) en l'absence de clé The Odds API.",
-    "minOddsNotMet": "Objectif cote min. {{min}} non atteint aujourd'hui sans passer sous le seuil de 80 % (maximum honnête obtenu : {{odds}}).",
-    "noPicksTitle": "Aucun pari assez fiable aujourd'hui"
+    "minOddsNotMet": "Objectif cote min. {{min}} non atteint aujourd'hui sans sacrifier la fiabilité des sélections (maximum honnête obtenu : {{odds}}).",
+    "noPicksTitle": "Aucun match programmé aujourd'hui"
   },
   "stats": {
     "title": "Statistiques de l'app",
-    "subtitle": "Chaque pronostic est figé avant le coup d'envoi afin de vérifier honnêtement si le seuil de 80 % est tenu en réel.",
+    "subtitle": "Chaque pronostic est figé avant le coup d'envoi afin de comparer honnêtement les probabilités annoncées et les résultats réels.",
     "tracked": "Pronostics suivis",
     "settled": "Matchs réglés",
-    "recHitRate": "Réussite sur paris ≥ 80 %",
-    "targetLabel": "Objectif minimal : 80 %",
-    "heldYes": "Seuil respecté sur l'échantillon",
-    "heldNo": "Sous le seuil — recalibration requise",
+    "recHitRate": "Réussite sur meilleures options",
+    "targetLabel": "Calibration vs prédit",
+    "heldYes": "Cohérent avec les probabilités annoncées",
+    "heldNo": "Sous les prédictions — recalibration conseillée",
     "heldInsufficient": "Échantillon insuffisant (< 15)",
     "calibrationTitle": "Courbe de calibration (annoncé vs réel)",
     "calibrationDesc": "Un modèle bien calibré obtient un taux de réussite réel proche de la probabilité annoncée.",
@@ -135,7 +135,7 @@
     "pending": "En attente",
     "void": "Annulé",
     "filterAll": "Tous",
-    "filterRec": "≥ 80 % uniquement"
+    "filterRec": "Haute proba."
   },
   "errors": {
     "loadFailed": "Impossible de charger les données. Vérifiez que le backend FastAPI est démarré.",

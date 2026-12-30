@@ -31,11 +31,11 @@
     "viewAnalysis": "Full analysis"
   },
   "confidence": {
-    "high": "High confidence (≥ 80%)",
-    "moderate": "Informative (65–79%)",
-    "low": "Uncertain (< 65%)",
-    "noReliableBet": "No sufficiently reliable bet",
-    "bestBet": "Best match market",
+    "high": "Very high (≥ 80%)",
+    "moderate": "High (65–79%)",
+    "low": "Moderate / uncertain (< 65%)",
+    "noReliableBet": "No option available",
+    "bestBet": "Highest-probability pick",
     "estimatedOdd": "estimated odds",
     "liveOdd": "market odds"
   },
@@ -91,28 +91,28 @@
   },
   "daily": {
     "title": "Daily Pick",
-    "subtitle": "Up to 20 daily matches reaching at least 80% calibrated probability across all markets, targeting combined odds between 5 and 15.",
+    "subtitle": "Up to 20 daily matches ranked by highest calibrated probability across all markets, targeting combined odds between 5 and 15.",
     "dateLabel": "Date (UTC)",
     "analyzed": "Matches analyzed",
-    "reliable": "≥ 80% found",
+    "reliable": "Selected",
     "combinedOdds": "Total combined odds",
     "realProb": "Real combined probability",
     "mainCombo": "Main combo (max 20)",
     "safeCombo": "Safe version (2–4 legs)",
-    "warningIndependent": "Assumes independent outcomes: even when every leg is ≥ 80%, a combined bet at odds 5 to 15 typically has only a ~5–20% real chance of winning.",
+    "warningIndependent": "Assumes independent outcomes: even when picking the highest-probability markets, a combined bet at odds 5 to 15 typically has only a ~5–20% real chance of winning.",
     "estimatedNote": "Some odds are estimated (6% bookmaker margin included) until The Odds API key is configured.",
-    "minOddsNotMet": "Minimum odds target of {{min}} could not be reached today without dropping below 80% confidence (honest maximum achieved: {{odds}}).",
-    "noPicksTitle": "No reliable pick today"
+    "minOddsNotMet": "Minimum odds target of {{min}} could not be reached today without sacrificing selection reliability (honest maximum achieved: {{odds}}).",
+    "noPicksTitle": "No matches scheduled today"
   },
   "stats": {
     "title": "App Statistics",
-    "subtitle": "Every prediction is frozen before kickoff so you can honestly verify whether the 80% threshold holds.",
+    "subtitle": "Every prediction is frozen before kickoff so you can honestly compare predicted probabilities against real outcomes.",
     "tracked": "Tracked picks",
     "settled": "Settled matches",
-    "recHitRate": "Hit rate on ≥ 80% picks",
-    "targetLabel": "Target floor: 80%",
-    "heldYes": "Threshold held on sample",
-    "heldNo": "Below threshold — recalibrate",
+    "recHitRate": "Hit rate on top picks",
+    "targetLabel": "Calibration vs predicted",
+    "heldYes": "Consistent with predicted probabilities",
+    "heldNo": "Below predictions — recalibrate",
     "heldInsufficient": "Sample too small (< 15)",
     "calibrationTitle": "Calibration curve (predicted vs actual)",
     "calibrationDesc": "A well-calibrated model wins close to the stated probability in each bucket.",
@@ -135,7 +135,7 @@
     "pending": "Pending",
     "void": "Void",
     "filterAll": "All",
-    "filterRec": "≥ 80% only"
+    "filterRec": "High prob."
   },
   "errors": {
     "loadFailed": "Unable to load data. Check that the FastAPI backend is running.",

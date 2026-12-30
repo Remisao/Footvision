@@ -31,8 +31,9 @@ class Settings(BaseSettings):
     anthropic_api_key: str = ""
     anthropic_model: str = "claude-3-5-haiku-latest"
 
-    # Seuils de fiabilité et contraintes du Pari du jour
-    confidence_threshold: float = 0.80
+    # Contraintes de sélection (plus de blocage rigide à 80 % : priorité aux probabilités maximales)
+    confidence_threshold: float = 0.0
+    combo_swap_min_prob: float = 0.65
     max_daily_picks: int = 20
     min_combined_odds: float = 5.0
     max_combined_odds: float = 15.0

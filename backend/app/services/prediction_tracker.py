@@ -234,7 +234,7 @@ def seed_backtest_history_for_demo(db: Session, active_run: Optional[ModelRun]) 
 
             for market, sel, prob in chosen:
                 prob_c = round(float(np.clip(prob, 0.02, 0.98)), 4)
-                is_rec = prob_c >= settings.confidence_threshold
+                is_rec = prob_c >= settings.confidence_threshold if settings.confidence_threshold > 0 else prob_c >= 0.65
                 pred = Prediction(
                     match_id=match.id,
                     model_run_id=active_run.id if active_run else None,
@@ -247,7 +247,7 @@ def seed_backtest_history_for_demo(db: Session, active_run: Optional[ModelRun]) 
                     odds_is_estimated=True,
                     is_recommended=is_rec,
                     is_best_for_match=(market == chosen[0][0] and sel == chosen[0][1]),
-                    confidence_tier="high" if is_rec else ("moderate" if prob_c >= 0.65 else "low"),
+                    confidence_tier="high" if prob_c >= 0.80 else ("moderate" if prob_c >= 0.65 else "low"),
                     created_at=match.kickoff_at,
                     is_demo=match.is_demo,
                 )
@@ -290,10 +290,15 @@ def compute_app_stats(db: Session) -> dict:
     ).unique().all()
 
     settled_preds = [p for p in preds if p.outcome is not None and p.outcome.status in ("won", "lost")]
-    rec_settled = [p for p in settled_preds if p.is_recommended]
+    rec_settled = [p for p in settled_preds if p.is_best_for_match] or settled_preds
     rec_won = sum(1 for p in rec_settled if p.outcome.status == "won")
     rec_lost = len(rec_settled) - rec_won
     rec_rate = round(rec_won / len(rec_settled), 4) if rec_settled else 0.0
+    avg_rec_pred = (
+        round(sum(p.calibrated_probability for p in rec_settled) / len(rec_settled), 4)
+        if rec_settled
+        else 0.0
+    )
 
     # Calibration réelle observée sur les pronostics enregistrés
     if settled_preds:
@@ -400,8 +405,9 @@ def compute_app_stats(db: Session) -> dict:
         })
 
     data_mode = "demo" if (preds and all(p.is_demo for p in preds)) else "live"
-    threshold = settings.confidence_threshold
-    held = (rec_rate >= threshold) if len(rec_settled) >= 15 else None
+    threshold = avg_rec_pred
+    # Cohérent si le taux réel n'est pas inférieur de plus de 5 pts à la probabilité moyenne annoncée
+    held = (rec_rate >= (avg_rec_pred - 0.05)) if len(rec_settled) >= 15 else None
 
     return {
         "total_tracked_predictions": len(preds),

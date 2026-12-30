@@ -87,17 +87,11 @@ def build_deterministic_explanations(
         extras_en.append(f"Home odds have slightly {direction_en} ({odds_move_h:+.2f}).")
 
     if has_reliable_bet:
-        verdict_fr = f"Marché retenu : {best_bet_label_fr} (probabilité calibrée : {pct} %)."
-        verdict_en = f"Top selection: {best_bet_label_en} (calibrated probability: {pct}%)."
+        verdict_fr = f"Option la plus probable : {best_bet_label_fr} (probabilité calibrée : {pct} %)."
+        verdict_en = f"Highest-probability option: {best_bet_label_en} (calibrated probability: {pct}%)."
     else:
-        verdict_fr = (
-            f"Pas de pari assez fiable : la meilleure option ({best_bet_label_fr}) "
-            f"n'atteint que {pct} % (seuil minimal : 80 %)."
-        )
-        verdict_en = (
-            f"No sufficiently reliable bet: the strongest option ({best_bet_label_en}) "
-            f"only reaches {pct}% (minimum threshold: 80%)."
-        )
+        verdict_fr = f"Meilleure option estimée : {best_bet_label_fr} (probabilité calibrée : {pct} %)."
+        verdict_en = f"Best estimated option: {best_bet_label_en} (calibrated probability: {pct}%)."
 
     fr_text = " ".join([f"{elo_fr}.", form_fr, goals_fr] + extras_fr + [verdict_fr])
     en_text = " ".join([f"{elo_en}.", form_en, goals_en] + extras_en + [verdict_en])

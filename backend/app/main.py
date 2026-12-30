@@ -52,7 +52,7 @@ app = FastAPI(
     description=(
         "API REST de prédiction football combinant Dixon-Coles (Poisson corrigé), "
         "ratings Elo et LightGBM calibré. Les pronostics sont des estimations statistiques, "
-        "pas des garanties. Seuil de recommandation strict : >= 80 %."
+        "pas des garanties. Chaque match affiche l'option à la plus haute probabilité calibrée."
     ),
     docs_url="/docs",
     redoc_url="/redoc",

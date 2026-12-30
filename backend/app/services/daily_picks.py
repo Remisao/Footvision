@@ -1,4 +1,4 @@
-"""Logique du 'Pari du jour' : seuil >= 80 %, cote cible [5 ; 15], max 20 matchs."""
+"""Logique du 'Pari du jour' : fiabilité maximale, cote cible [5 ; 15], max 20 matchs (sans blocage à 80 %)."""
 
 from datetime import datetime, timedelta, timezone
 from math import log, prod
@@ -12,10 +12,10 @@ from app.models.db_models import Match
 from app.services.modeling.predictor import prediction_service
 
 
-def _eligible_markets(analysis: dict, threshold: float) -> List[dict]:
-    """Retourne tous les marchés du match atteignant au moins le seuil calibré."""
+def _all_markets(analysis: dict) -> List[dict]:
+    """Retourne tous les marchés disponibles pour ce match (sans filtre rigide à 80 %)."""
     m = analysis["markets"]
-    all_opts = (
+    return (
         m["one_x_two"]
         + m["double_chance"]
         + m["over_under"]
@@ -24,15 +24,14 @@ def _eligible_markets(analysis: dict, threshold: float) -> List[dict]:
         + m["corners"]
         + m["cards"]
     )
-    return [o for o in all_opts if o["calibrated_probability"] >= threshold]
 
 
-def _pick_best_informative_market(eligible: List[dict]) -> Optional[dict]:
-    """Choisit le pari le plus probable (>= threshold), en préférant une cote >= 1.08 si disponible."""
-    if not eligible:
+def _pick_best_informative_market(options: List[dict]) -> Optional[dict]:
+    """Choisit le pari le plus probable, en préférant une cote >= 1.08 si disponible."""
+    if not options:
         return None
-    non_trivial = [o for o in eligible if (o["odds"] or 1.0) >= 1.08]
-    pool = non_trivial if non_trivial else eligible
+    non_trivial = [o for o in options if (o["odds"] or 1.0) >= 1.08]
+    pool = list(non_trivial if non_trivial else options)
     pool.sort(key=lambda o: o["calibrated_probability"], reverse=True)
     return pool[0]
 
@@ -40,14 +39,10 @@ def _pick_best_informative_market(eligible: List[dict]) -> Optional[dict]:
 def _align_explanation(base_fr: str, base_en: str, chosen: dict) -> Tuple[str, str]:
     """Garantit que la dernière phrase de l'explication correspond toujours au pari retenu."""
     pct = round(chosen["calibrated_probability"] * 100)
-    expl_fr = (
-        base_fr.split("Marché retenu :")[0].strip()
-        + f" Marché retenu : {chosen['label_fr']} (probabilité calibrée : {pct} %)."
-    )
-    expl_en = (
-        base_en.split("Top selection:")[0].strip()
-        + f" Top selection: {chosen['label_en']} (calibrated probability: {pct}%)."
-    )
+    prefix_fr = base_fr.split("Option la plus probable :")[0].split("Meilleure option estimée :")[0].split("Marché retenu :")[0].strip()
+    prefix_en = base_en.split("Highest-probability option:")[0].split("Best estimated option:")[0].split("Top selection:")[0].strip()
+    expl_fr = f"{prefix_fr} Option retenue : {chosen['label_fr']} (probabilité calibrée : {pct} %)."
+    expl_en = f"{prefix_en} Selected option: {chosen['label_en']} (calibrated probability: {pct}%)."
     return expl_fr, expl_en
 
 
@@ -56,13 +51,15 @@ def _build_main_combo_with_range(
     min_odds: float,
     max_odds: float,
     max_picks: int,
+    swap_min_prob: float = 0.65,
 ) -> Optional[dict]:
-    """Construit un combiné de max 20 matchs (tous >= 80 %) visant [min_odds, max_odds].
+    """Construit un combiné de max 20 matchs en maximisant les probabilités calibrées.
 
-    1. Prend d'abord les meilleurs paris les plus probables (sans dépasser max_odds).
+    1. Sélectionne d'abord les paris les plus probables (triés par fiabilité décroissante),
+       sans dépasser max_odds.
     2. Si la cote totale est < min_odds, remplace progressivement certains paris par
-       d'autres marchés DU MÊME MATCH restant >= 80 %, en minimisant la baisse de
-       probabilité par gain de cote.
+       d'autres marchés DU MÊME MATCH restant >= swap_min_prob (65 % par défaut),
+       en minimisant la perte de probabilité par gain de cote.
     """
     if not candidates:
         return None
@@ -81,7 +78,7 @@ def _build_main_combo_with_range(
     if not selected:
         return None
 
-    # Phase 2 : ajustement intelligent vers min_odds en restant STRICTEMENT >= 80 % sur chaque jambe
+    # Phase 2 : ajustement vers min_odds en minimisant la baisse de probabilité (garde-fou swap_min_prob)
     guard = 0
     while current_odds < min_odds and guard < 60:
         guard += 1
@@ -96,6 +93,8 @@ def _build_main_combo_with_range(
             for alt in slot["match"]["eligible_options"]:
                 alt_odd = float(alt["odds"] or 1.05)
                 alt_prob = float(alt["calibrated_probability"])
+                if alt_prob < swap_min_prob:
+                    continue
                 if alt_odd <= cur_odd + 0.009:
                     continue
                 new_total = (current_odds / cur_odd) * alt_odd
@@ -153,7 +152,7 @@ def _build_main_combo_with_range(
 
 
 def _build_safe_combo(candidates: List[dict], max_odds: float, max_legs: int) -> Optional[dict]:
-    """Version sécurisée (2 à 4 matchs) : sélectionne les probabilités les plus élevées."""
+    """Version sécurisée (2 à 4 matchs) : sélectionne les probabilités maximales absolues."""
     if not candidates:
         return None
     selected: List[dict] = []
@@ -197,7 +196,7 @@ def _build_safe_combo(candidates: List[dict], max_odds: float, max_legs: int) ->
 
 
 def generate_daily_picks(db: Session, target_date_str: Optional[str] = None) -> dict:
-    """Analyse tous les matchs du jour et construit le combiné [5 ; 15] (max 20) + version sécurisée."""
+    """Analyse tous les matchs du jour et sélectionne les probabilités les plus élevées possibles."""
     settings = get_settings()
     if target_date_str:
         day_start = datetime.strptime(target_date_str, "%Y-%m-%d").replace(tzinfo=timezone.utc)
@@ -222,6 +221,7 @@ def generate_daily_picks(db: Session, target_date_str: Optional[str] = None) -> 
 
     data_mode = "demo" if (matches and all(m.is_demo for m in matches)) else ("live" if matches else "empty")
     threshold = settings.confidence_threshold
+    swap_min_prob = settings.combo_swap_min_prob
     min_odds = settings.min_combined_odds
     max_odds = settings.max_combined_odds
     max_picks = settings.max_daily_picks
@@ -229,8 +229,8 @@ def generate_daily_picks(db: Session, target_date_str: Optional[str] = None) -> 
     candidates: List[dict] = []
     for match in matches:
         analysis = prediction_service.analyze_match(db, match)
-        eligible = _eligible_markets(analysis, threshold)
-        best_opt = _pick_best_informative_market(eligible)
+        all_opts = _all_markets(analysis)
+        best_opt = _pick_best_informative_market(all_opts)
         if best_opt is None:
             continue
         candidates.append({
@@ -244,7 +244,7 @@ def generate_daily_picks(db: Session, target_date_str: Optional[str] = None) -> 
             "away_team": match.away_team.short_name,
             "away_team_logo_url": match.away_team.logo_url,
             "pick": best_opt,
-            "eligible_options": eligible,
+            "eligible_options": all_opts,
             "expected_home_goals": analysis["context"]["expected_home_goals"],
             "expected_away_goals": analysis["context"]["expected_away_goals"],
             "base_expl_fr": analysis["explanation_fr"],
@@ -252,7 +252,7 @@ def generate_daily_picks(db: Session, target_date_str: Optional[str] = None) -> 
             "is_demo": match.is_demo,
         })
 
-    # Trie par probabilité calibrée décroissante pour privilégier les plus fiables
+    # Trie strictement par probabilité calibrée décroissante (les plus fiables en premier)
     candidates.sort(key=lambda x: x["pick"]["calibrated_probability"], reverse=True)
     top_candidates = candidates[:max_picks]
 
@@ -266,14 +266,8 @@ def generate_daily_picks(db: Session, target_date_str: Optional[str] = None) -> 
             "max_combined_odds": max_odds,
             "max_daily_picks": max_picks,
             "status": "no_reliable_picks",
-            "message_fr": (
-                f"Aucun match du {target_date_str} n'atteint le seuil de confiance de "
-                f"{int(threshold * 100)} % ({len(matches)} match(s) analysé(s)). Mieux vaut s'abstenir."
-            ),
-            "message_en": (
-                f"No match on {target_date_str} reaches the {int(threshold * 100)}% confidence "
-                f"threshold ({len(matches)} match(es) analyzed). Skipping today is recommended."
-            ),
+            "message_fr": f"Aucun match programmé pour le {target_date_str} dans les championnats suivis.",
+            "message_en": f"No matches scheduled on {target_date_str} across tracked leagues.",
             "main_combo": None,
             "safe_combo": None,
             "data_mode": data_mode,
@@ -284,36 +278,37 @@ def generate_daily_picks(db: Session, target_date_str: Optional[str] = None) -> 
         min_odds=min_odds,
         max_odds=max_odds,
         max_picks=max_picks,
+        swap_min_prob=swap_min_prob,
     )
     safe_combo = _build_safe_combo(top_candidates, max_odds=max_odds, max_legs=settings.safe_combo_max)
 
     if main_combo and not main_combo["min_odds_met"]:
         msg_fr = (
-            f"{len(candidates)} match(s) dépassent {int(threshold * 100)} % sur {len(matches)} analysé(s), "
-            f"mais la cote minimale de {min_odds:.2f} n'est pas atteignable sans baisser le seuil de fiabilité "
+            f"{len(top_candidates)} match(s) sélectionné(s) par ordre de probabilité décroissante sur {len(matches)} analysé(s). "
+            f"La cote minimale de {min_odds:.2f} n'est pas atteignable tout en gardant des options à haute fiabilité "
             f"(maximum obtenu : {main_combo['combined_odds']:.2f})."
         )
         msg_en = (
-            f"{len(candidates)} match(es) exceed {int(threshold * 100)}% out of {len(matches)} analyzed, "
-            f"but minimum odds of {min_odds:.2f} cannot be reached without dropping below 80% confidence "
+            f"{len(top_candidates)} match(es) ranked by highest probability out of {len(matches)} analyzed. "
+            f"Minimum odds of {min_odds:.2f} cannot be reached while keeping high-probability options "
             f"(max achieved: {main_combo['combined_odds']:.2f})."
         )
     else:
         msg_fr = (
-            f"{len(candidates)} match(s) dépassent {int(threshold * 100)} % sur {len(matches)} analysé(s). "
-            f"Combiné limité entre {min_odds:.2f} et {max_odds:.2f} (max {max_picks} matchs). "
+            f"{len(top_candidates)} match(s) classé(s) du plus probable au moins probable sur {len(matches)} analysé(s). "
+            f"Combiné ciblé entre {min_odds:.2f} et {max_odds:.2f} (max {max_picks} matchs). "
             f"Rappel : la probabilité réelle d'un combiné baisse vite avec le nombre de sélections."
         )
         msg_en = (
-            f"{len(candidates)} match(es) exceed {int(threshold * 100)}% out of {len(matches)} analyzed. "
-            f"Combo constrained between {min_odds:.2f} and {max_odds:.2f} (max {max_picks} legs). "
+            f"{len(top_candidates)} match(es) ranked from highest to lowest probability out of {len(matches)} analyzed. "
+            f"Combo targeting {min_odds:.2f} to {max_odds:.2f} (max {max_picks} legs). "
             f"Reminder: combined probability drops quickly as you add legs."
         )
 
     return {
         "date": target_date_str,
         "analyzed_matches_count": len(matches),
-        "reliable_matches_count": len(candidates),
+        "reliable_matches_count": len(top_candidates),
         "confidence_threshold": threshold,
         "min_combined_odds": min_odds,
         "max_combined_odds": max_odds,

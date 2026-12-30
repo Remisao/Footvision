@@ -80,8 +80,9 @@ def _market_labels(market: str, sel: str, home_short: str, away_short: str) -> T
     return (sel, sel)
 
 
-def _confidence_tier(prob: float, threshold: float = 0.80) -> str:
-    if prob >= threshold:
+def _confidence_tier(prob: float, threshold: float = 0.0) -> str:
+    """Indicateur visuel honnête du niveau de probabilité (sans blocage rigide)."""
+    if prob >= 0.80:
         return "high"
     if prob >= 0.65:
         return "moderate"
@@ -147,7 +148,7 @@ def _build_option(
         "odds": odd_val,
         "odds_is_estimated": is_est,
         "confidence_tier": _confidence_tier(cal_p, threshold),
-        "is_recommended": cal_p >= threshold,
+        "is_recommended": cal_p >= threshold if threshold > 0 else cal_p >= 0.65,
     }
 
 
@@ -349,7 +350,7 @@ class PredictionService:
             for o in one_x_two:
                 o["calibrated_probability"] = round(o["calibrated_probability"] / sum_1x2_cal, 4)
                 o["confidence_tier"] = _confidence_tier(o["calibrated_probability"], threshold)
-                o["is_recommended"] = o["calibrated_probability"] >= threshold
+                o["is_recommended"] = o["calibrated_probability"] >= threshold if threshold > 0 else o["calibrated_probability"] >= 0.65
 
         p_hc, p_dc, p_ac = [o["calibrated_probability"] for o in one_x_two]
         double_chance = [
@@ -444,12 +445,12 @@ class PredictionService:
                 "label_en": len_,
             })
 
-        # Meilleur pari du match (tous marchés raisonnables, hors lignes extrêmes triviaux O0.5/U4.5 ?
-        # L'utilisateur demande "le marché ayant la plus haute probabilité" tous marchés confondus.)
-        all_candidates = one_x_two + double_chance + over_under + btts + handicap
+        # Meilleur pari du match : priorité absolue à la probabilité calibrée la plus élevée
+        # (incluant corners et cartons lorsqu'un historique réel existe pour ce championnat).
+        all_candidates = one_x_two + double_chance + over_under + btts + handicap + corners_opts + cards_opts
         all_candidates.sort(key=lambda o: o["calibrated_probability"], reverse=True)
         best_bet = all_candidates[0] if all_candidates else None
-        has_reliable = bool(best_bet and best_bet["calibrated_probability"] >= threshold)
+        has_reliable = bool(best_bet) if threshold <= 0 else bool(best_bet and best_bet["calibrated_probability"] >= threshold)
 
         expl_fr, expl_en = build_deterministic_explanations(
             home_name=home.short_name,

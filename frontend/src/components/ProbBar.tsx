@@ -15,7 +15,6 @@ export function ProbBar({
   odds,
   oddsIsEstimated,
   estimatedText,
-  highlightThreshold = false,
 }: ProbBarProps) {
   const pct = Math.round(probability * 1000) / 10
   const fillClass =
@@ -59,13 +58,6 @@ export function ProbBar({
           aria-valuemax={100}
           aria-label={label}
         />
-        {highlightThreshold && (
-          <div
-            className="absolute bottom-0 top-0 w-px bg-ink/40"
-            style={{ left: '80%' }}
-            aria-hidden="true"
-          />
-        )}
       </div>
     </div>
   )

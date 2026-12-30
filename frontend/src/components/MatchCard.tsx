@@ -58,8 +58,8 @@ export function MatchCard({ match, onSelect }: MatchCardProps) {
             </span>
           )}
         </div>
-        {match.has_reliable_bet && best ? (
-          <ConfidenceBadge tier="high" probability={best.calibrated_probability} />
+        {best ? (
+          <ConfidenceBadge tier={best.confidence_tier} probability={best.calibrated_probability} />
         ) : (
           <span className="inline-flex items-center gap-1.5 rounded-md border border-borderc bg-surface2 px-2.5 py-1 text-xs font-medium text-muted">
             <ShieldAlert className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
