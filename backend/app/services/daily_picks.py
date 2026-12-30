@@ -78,42 +78,57 @@ def _build_main_combo_with_range(
     if not selected:
         return None
 
-    # Phase 2 : ajustement vers min_odds en minimisant la baisse de probabilité (garde-fou swap_min_prob)
-    guard = 0
-    while current_odds < min_odds and guard < 60:
-        guard += 1
-        best_swap = None
-        best_cost = float("inf")
+    # Phase 2 : ajustement progressif vers min_odds en privilégiant toujours la fiabilité maximale.
+    # On tente d'abord des remplacements >= 80 %, puis >= 72 %, puis >= swap_min_prob (65 %)
+    # uniquement si la cote minimale n'est toujours pas atteinte.
+    tiers = []
+    for t_floor in (0.80, 0.72, swap_min_prob):
+        if t_floor >= swap_min_prob and t_floor not in tiers:
+            tiers.append(t_floor)
+    if swap_min_prob not in tiers:
+        tiers.append(swap_min_prob)
 
-        for idx, slot in enumerate(selected):
-            cur_pick = slot["pick"]
-            cur_odd = float(cur_pick["odds"] or 1.05)
-            cur_prob = float(cur_pick["calibrated_probability"])
+    for floor in tiers:
+        guard = 0
+        while current_odds < min_odds and guard < 60:
+            guard += 1
+            best_swap = None
+            best_cost = float("inf")
 
-            for alt in slot["match"]["eligible_options"]:
-                alt_odd = float(alt["odds"] or 1.05)
-                alt_prob = float(alt["calibrated_probability"])
-                if alt_prob < swap_min_prob:
-                    continue
-                if alt_odd <= cur_odd + 0.009:
-                    continue
-                new_total = (current_odds / cur_odd) * alt_odd
-                if new_total > max_odds:
-                    continue
-                gain = log(alt_odd / cur_odd)
-                if gain <= 0:
-                    continue
-                prob_drop = max(0.0, cur_prob - alt_prob)
-                cost = prob_drop / gain
-                if cost < best_cost:
-                    best_cost = cost
-                    best_swap = (idx, alt, new_total)
+            for idx, slot in enumerate(selected):
+                cur_pick = slot["pick"]
+                cur_odd = float(cur_pick["odds"] or 1.05)
+                cur_prob = float(cur_pick["calibrated_probability"])
 
-        if best_swap is None:
+                for alt in slot["match"]["eligible_options"]:
+                    alt_odd = float(alt["odds"] or 1.05)
+                    alt_prob = float(alt["calibrated_probability"])
+                    if alt_prob < floor:
+                        continue
+                    if alt_odd <= cur_odd + 0.009:
+                        continue
+                    new_total = (current_odds / cur_odd) * alt_odd
+                    if new_total > max_odds:
+                        continue
+                    gain = log(alt_odd / cur_odd)
+                    if gain <= 0:
+                        continue
+                    prob_drop = max(0.0, cur_prob - alt_prob)
+                    cost = prob_drop / gain
+                    if cost < best_cost:
+                        best_cost = cost
+                        best_swap = (idx, alt, new_total)
+
+            if best_swap is None:
+                break
+            swap_idx, swap_alt, new_total = best_swap
+            selected[swap_idx]["pick"] = swap_alt
+            current_odds = new_total
+        if current_odds >= min_odds:
             break
-        swap_idx, swap_alt, new_total = best_swap
-        selected[swap_idx]["pick"] = swap_alt
-        current_odds = new_total
+
+    # Trie l'affichage final du plus probable au moins probable
+    selected.sort(key=lambda s: float(s["pick"]["calibrated_probability"]), reverse=True)
 
     picks_out = []
     for slot in selected:
