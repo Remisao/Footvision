@@ -16,6 +16,7 @@ from app.services.ingestion.football_data_co_uk import (
     sync_recent_co_uk_seasons,
 )
 from app.services.ingestion.football_data_org import FootballDataOrgClient
+from app.services.ingestion.openfootball import sync_openfootball_world_results
 from app.services.modeling.predictor import prediction_service
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
@@ -26,6 +27,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Entraîne et backteste l'ensemble Dixon-Coles + Elo + LightGBM")
     parser.add_argument("--fetch-csv", action="store_true", help="Télécharger les CSV principaux football-data.co.uk")
     parser.add_argument("--fetch-extra", action="store_true", help="Télécharger les CSV mondiaux extra (ARG, BRA, NOR, RUS, etc.)")
+    parser.add_argument("--fetch-world", action="store_true", help="Importer les ligues africaines et mondiales openfootball CC0")
     parser.add_argument("--min-year", type=int, default=2023, help="Année minimale pour les CSV extra (évite de saturer Neon)")
     parser.add_argument("--seasons", nargs="+", default=["2324", "2425", "2526"], help="Codes saisons (ex: 2425)")
     parser.add_argument("--calibration", choices=["platt", "isotonic"], default="platt")
@@ -34,7 +36,7 @@ def main() -> None:
     init_db()
     db = SessionLocal()
     try:
-        if args.fetch_csv or args.fetch_extra:
+        if args.fetch_csv or args.fetch_extra or args.fetch_world:
             FootballDataOrgClient().upsert_competitions(db)
         if args.fetch_csv:
             summary = sync_recent_co_uk_seasons(db, list(CO_UK_LEAGUE_CODES.keys()), args.seasons)
@@ -42,6 +44,9 @@ def main() -> None:
         if args.fetch_extra:
             extra_summary = sync_extra_co_uk_leagues(db, list(EXTRA_LEAGUE_CODES.keys()), min_year=args.min_year)
             logger.info("Import football-data.co.uk extra terminé : %s", extra_summary)
+        if args.fetch_world:
+            world_summary = sync_openfootball_world_results(db)
+            logger.info("Import openfootball world terminé : %s", world_summary)
 
         run = prediction_service.retrain_from_db(db, calibration_method=args.calibration)
         logger.info(

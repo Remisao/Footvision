@@ -273,3 +273,54 @@ def test_betclic_odds_extraction_and_priority():
     assert move_a is None
 
 
+def test_openfootball_world_results_parser():
+    from app.services.ingestion.openfootball import OPENFOOTBALL_WORLD_CATALOG, parse_openfootball_results
+
+    # Format world + saison à année unique (Gabon 2026) + club contenant des chiffres + [awarded] ignoré
+    gabon_sample = """= Gabon | Championnat National D1 2026
+# Date Sat Mar 07 2026 - Sat Jul 04 2026 (119d)
+
+▪ Matchday 1
+  Sat Mar 7 2026
+           Stade Migovéen Lambaréné           v AS Mangasport Moanda                3-0 [awarded]
+  Sat Mar 14
+           AS Stade Mandji Port-Gentil        v FC 105 Libreville                   3-1
+           AS Dikaki Fougamou                 v Bouenguidi Sport Koulamoutou        2-2 (1-0)
+"""
+    g_res = parse_openfootball_results(gabon_sample)
+    assert len(g_res) == 2
+    assert g_res[0]["kickoff_at"].year == 2026 and g_res[0]["kickoff_at"].month == 3
+    assert g_res[0]["away_name"] == "FC 105 Libreville"
+    assert (g_res[0]["home_goals"], g_res[0]["away_goals"]) == (3, 1)
+    assert (g_res[1]["home_ht_goals"], g_res[1]["away_ht_goals"]) == (1, 0)
+
+    # Format split season Côte d'Ivoire 2025/2026 + [cancelled] ignoré
+    civ_sample = """= Ivory Coast | Ligue 1 2025/2026
+▪ Matchday 30
+  Sat May 23
+           ASEC Mimosas                       v Olympique Sport Abobo               2-1
+           Royal Club                         v Demo FC                             [cancelled]
+"""
+    c_res = parse_openfootball_results(civ_sample)
+    assert len(c_res) == 1
+    assert c_res[0]["kickoff_at"].year == 2026 and c_res[0]["kickoff_at"].month == 5
+    assert c_res[0]["home_name"] == "ASEC Mimosas"
+
+    # Format europe (République tchèque 2026/27)
+    cz_sample = """= Czech Republic | First League 2026/27
+Sat Jul 25 2026
+  17:00   FK Teplice  3-1 (1-0)  Bohemians 1905
+                  (Matej Pulkrab 20', 55')
+"""
+    cz_res = parse_openfootball_results(cz_sample)
+    assert len(cz_res) == 1
+    assert cz_res[0]["home_name"] == "FK Teplice" and cz_res[0]["away_name"] == "Bohemians 1905"
+    assert (cz_res[0]["home_goals"], cz_res[0]["away_goals"]) == (3, 1)
+    assert (cz_res[0]["home_ht_goals"], cz_res[0]["away_ht_goals"]) == (1, 0)
+
+    # Vérifie que les 10 nouveaux pays demandés + extras clés sont au catalogue
+    for code in ("ML1", "CI1", "ZA1", "CM1", "NG1", "GH1", "SN1", "MA1", "EG1", "DZ1", "SA1", "CO1", "CZ1"):
+        assert code in OPENFOOTBALL_WORLD_CATALOG
+
+
+
