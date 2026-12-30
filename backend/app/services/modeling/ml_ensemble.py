@@ -181,7 +181,7 @@ class EnsembleTrainer:
             buf = league_buffers.setdefault(cid, [])
 
             # Ré-ajuste Dixon-Coles régulièrement sur le passé uniquement (pas sur le match courant)
-            if len(buf) >= 25 and (cid not in league_dc or len(buf) % 40 == 0):
+            if len(buf) >= 25 and (cid not in league_dc or len(buf) % 120 == 0):
                 dc_model = DixonColesModel()
                 dc_model.fit(buf[-400:], reference_timestamp=m["timestamp"])
                 league_dc[cid] = dc_model

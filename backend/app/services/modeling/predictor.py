@@ -240,9 +240,10 @@ class PredictionService:
         )
         report = trainer.train_and_backtest(serialized)
 
-        # Met à jour le rating Elo stocké sur chaque équipe
+        # Met à jour le rating Elo stocké sur chaque équipe en un seul chargement
+        teams_map = {t.id: t for t in db.scalars(select(Team)).all()}
         for team_id, rating in report["elo_ratings"].items():
-            team = db.get(Team, team_id)
+            team = teams_map.get(team_id)
             if team is not None:
                 team.elo_rating = round(float(rating), 1)
 
