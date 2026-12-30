@@ -1,0 +1,76 @@
+"""Tâche planifiée quotidienne (exécutée par GitHub Actions).
+
+Usage :
+    python -m app.jobs.sync_daily
+"""
+
+import logging
+from datetime import datetime, timedelta, timezone
+
+from sqlalchemy import select
+from sqlalchemy.orm import joinedload
+
+from app.database import SessionLocal, init_db
+from app.models.db_models import Match
+from app.services.ingestion.cache import purge_expired_cache
+from app.services.ingestion.football_data_org import FootballDataOrgClient
+from app.services.ingestion.odds_api import OddsApiClient
+from app.services.ingestion.weather_open_meteo import fetch_match_weather
+from app.services.modeling.predictor import prediction_service
+from app.services.prediction_tracker import settle_finished_predictions, snapshot_upcoming_predictions
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
+logger = logging.getLogger(__name__)
+
+
+def main() -> None:
+    init_db()
+    db = SessionLocal()
+    try:
+        purged = purge_expired_cache(db)
+        logger.info("Cache expiré nettoyé : %d entrées", purged)
+
+        fd_client = FootballDataOrgClient()
+        if fd_client.is_configured:
+            logger.info("Synchronisation football-data.org en cours...")
+            stats = fd_client.sync_all_free_competitions(db)
+            logger.info("Résultat synchro football-data.org : %s", stats)
+        else:
+            logger.warning("FOOTBALL_DATA_API_TOKEN absent : synchro live ignorée.")
+
+        odds_client = OddsApiClient()
+        if odds_client.is_configured:
+            for code in ["PL", "FL1", "PD", "BL1", "SA"]:
+                try:
+                    n_odds = odds_client.fetch_league_h2h_odds(db, code)
+                    logger.info("Cotes %s : %d snapshots enregistrés", code, n_odds)
+                except Exception as exc:
+                    logger.warning("Erreur cotes %s : %s", code, exc)
+
+        # Météo Open-Meteo pour les matchs des 3 prochains jours (gratuit, sans clé)
+        now = datetime.now(timezone.utc)
+        soon = now + timedelta(days=3)
+        upcoming_soon = db.scalars(
+            select(Match)
+            .options(joinedload(Match.home_team))
+            .where(Match.status.in_(["SCHEDULED", "TIMED"]), Match.kickoff_at >= now, Match.kickoff_at <= soon)
+            .limit(35)
+        ).unique().all()
+        weather_count = 0
+        for m in upcoming_soon:
+            if fetch_match_weather(db, m):
+                weather_count += 1
+        logger.info("Météo mise à jour pour %d matchs", weather_count)
+
+        # Règlement des pronostics passés + figeage des prochains matchs
+        settled = settle_finished_predictions(db)
+        prediction_service.invalidate_state()
+        prediction_service.ensure_model_and_state(db)
+        created = snapshot_upcoming_predictions(db, limit=120)
+        logger.info("Pronostics réglés : %d | Nouveaux pronostics figés : %d", settled, created)
+    finally:
+        db.close()
+
+
+if __name__ == "__main__":
+    main()

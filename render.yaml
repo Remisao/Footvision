@@ -1,0 +1,21 @@
+# Blueprint Render gratuit pour le backend FastAPI (aucune carte bancaire requise)
+services:
+  - type: web
+    name: calibre-football-api
+    runtime: docker
+    rootDir: backend
+    plan: free
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: DATABASE_URL
+        sync: false # Coller votre URL PostgreSQL Neon dans le tableau de bord Render
+      - key: AUTO_SEED_DEMO
+        value: 'false'
+      - key: FOOTBALL_DATA_API_TOKEN
+        sync: false # Jamais commité dans Git !
+      - key: ODDS_API_KEY
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false # ex: https://votre-app.pages.dev
+      - key: CONFIDENCE_THRESHOLD
+        value: '0.80'

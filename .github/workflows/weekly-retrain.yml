@@ -1,0 +1,36 @@
+name: Ré-entraînement hebdomadaire ML
+
+on:
+  schedule:
+    # Chaque lundi à 04h00 UTC
+    - cron: '0 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  retrain-models:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v4
+
+      - name: Installer Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Installer les dépendances
+        run: pip install -r requirements.txt
+
+      - name: Importer l'historique CSV et ré-entraîner Dixon-Coles + LightGBM
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          AUTO_SEED_DEMO: 'false'
+        run: python -m app.jobs.train_models --fetch-csv --seasons 2324 2425 2526 2627 --calibration platt

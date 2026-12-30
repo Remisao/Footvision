@@ -1,0 +1,80 @@
+"""Configuration centralisée du backend via variables d'environnement."""
+
+from functools import lru_cache
+from pathlib import Path
+from typing import List
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    """Paramètres de l'application chargés depuis .env ou l'environnement."""
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    app_name: str = "Calibré — Football Prediction API"
+    app_version: str = "1.0.0"
+    api_prefix: str = "/api/v1"
+
+    # Base de données : SQLite en local, PostgreSQL (Neon) en production
+    database_url: str = "sqlite:///./data/foot_predictor.db"
+    auto_seed_demo: bool = True
+
+    # Clés API strictement côté serveur (jamais exposées au navigateur)
+    football_data_api_token: str = ""
+    odds_api_key: str = ""
+    odds_api_monthly_budget: int = 450
+    anthropic_api_key: str = ""
+    anthropic_model: str = "claude-3-5-haiku-latest"
+
+    # Seuils de fiabilité et contraintes du Pari du jour
+    confidence_threshold: float = 0.80
+    max_daily_picks: int = 10
+    max_combined_odds: float = 5.0
+    safe_combo_min: int = 2
+    safe_combo_max: int = 4
+
+    # Cache HTTP interne (en secondes) pour protéger les quotas gratuits
+    cache_ttl_fixtures_sec: int = 3600 * 6
+    cache_ttl_odds_sec: int = 3600 * 12
+    cache_ttl_weather_sec: int = 3600 * 6
+
+    # Chemin des modèles ML entraînés
+    model_artifacts_dir: str = "./artifacts"
+
+    # Sécurité CORS
+    cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
+    app_timezone: str = "UTC"
+
+    @property
+    def cors_origin_list(self) -> List[str]:
+        """Convertit la liste CORS séparée par des virgules en liste Python."""
+        items = [origin.strip().rstrip("/") for origin in self.cors_origins.split(",") if origin.strip()]
+        return items or ["http://localhost:5173"]
+
+    @property
+    def normalized_database_url(self) -> str:
+        """Adapte les URLs postgres:// vers le dialecte SQLAlchemy psycopg3."""
+        url = self.database_url.strip()
+        if url.startswith("postgres://"):
+            return url.replace("postgres://", "postgresql+psycopg://", 1)
+        if url.startswith("postgresql://") and "+psycopg" not in url:
+            return url.replace("postgresql://", "postgresql+psycopg://", 1)
+        return url
+
+    @property
+    def artifacts_path(self) -> Path:
+        """Retourne et crée le dossier de stockage des modèles entraînés."""
+        path = Path(self.model_artifacts_dir)
+        path.mkdir(parents=True, exist_ok=True)
+        return path
+
+
+@lru_cache
+def get_settings() -> Settings:
+    """Instance singleton mise en cache de la configuration."""
+    return Settings()
