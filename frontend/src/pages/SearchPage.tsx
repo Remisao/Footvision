@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
-import { Search, Loader2, Calendar } from 'lucide-react'
+import { Search, Loader2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { apiClient } from '../api/client'
 import type { TeamSummary, UpcomingMatchesResponse } from '../api/types'
 import { MatchCard } from '../components/MatchCard'
+import { LogoBadge } from '../components/LogoBadge'
 
 interface SearchPageProps {
   onSelectMatch: (matchId: number) => void
@@ -146,9 +147,12 @@ export function SearchPage({ onSelectMatch, refreshNonce, onSlowServer, onLoaded
                       onClick={() => handleChooseTeam(team)}
                       className="flex w-full items-center justify-between px-4 py-2.5 text-left text-sm transition-colors hover:bg-surface2"
                     >
-                      <div>
-                        <p className="font-medium text-ink">{team.name}</p>
-                        <p className="text-xs text-muted">{team.country}</p>
+                      <div className="flex items-center gap-2.5">
+                        <LogoBadge src={team.logo_url} name={team.name} size="sm" />
+                        <div>
+                          <p className="font-medium text-ink">{team.name}</p>
+                          <p className="text-xs text-muted">{team.country}</p>
+                        </div>
                       </div>
                       <span className="tabular-nums text-xs text-muted">
                         Elo {Math.round(team.elo_rating)}
@@ -174,12 +178,13 @@ export function SearchPage({ onSelectMatch, refreshNonce, onSlowServer, onLoaded
                   key={team.id}
                   type="button"
                   onClick={() => handleChooseTeam(team)}
-                  className={`rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${
+                  className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${
                     active
                       ? 'border-accent bg-accentSoft text-accent'
                       : 'border-borderc bg-surface text-ink hover:border-accent/50'
                   }`}
                 >
+                  <LogoBadge src={team.logo_url} name={team.name} size="xs" />
                   {team.short_name}
                 </button>
               )
@@ -193,7 +198,7 @@ export function SearchPage({ onSelectMatch, refreshNonce, onSlowServer, onLoaded
         {selectedTeam && (
           <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-borderc pb-2">
             <h2 className="flex items-center gap-2 text-lg font-semibold text-ink">
-              <Calendar className="h-4 w-4 text-accent" aria-hidden="true" />
+              <LogoBadge src={selectedTeam.logo_url} name={selectedTeam.name} size="md" />
               {selectedTeam.name} — {t('search.upcomingTitle')}
             </h2>
             <span className="tabular-nums text-xs text-muted">

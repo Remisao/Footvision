@@ -13,6 +13,7 @@ import { CheckCircle2, AlertTriangle, HelpCircle } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { apiClient } from '../api/client'
 import type { AppStatsResponse } from '../api/types'
+import { LogoBadge } from '../components/LogoBadge'
 
 interface AppStatsPageProps {
   refreshNonce: number
@@ -218,7 +219,12 @@ export function AppStatsPage({ refreshNonce, onSlowServer, onLoaded }: AppStatsP
               <tbody className="divide-y divide-borderc">
                 {data.by_competition.map((row) => (
                   <tr key={row.key}>
-                    <td className="py-2 pr-3 text-ink">{isEn ? row.label_en : row.label_fr}</td>
+                    <td className="py-2 pr-3 text-ink">
+                      <span className="inline-flex items-center gap-2">
+                        <LogoBadge src={row.logo_url} name={isEn ? row.label_en : row.label_fr} size="sm" />
+                        <span>{isEn ? row.label_en : row.label_fr}</span>
+                      </span>
+                    </td>
                     <td className="py-2 px-2 text-right text-muted">{row.won}/{row.lost}</td>
                     <td className="py-2 px-2 text-right text-muted">{(row.avg_predicted_probability * 100).toFixed(1)} %</td>
                     <td className="py-2 pl-2 text-right font-semibold text-ink">{(row.hit_rate * 100).toFixed(1)} %</td>
@@ -299,10 +305,14 @@ export function AppStatsPage({ refreshNonce, onSlowServer, onLoaded }: AppStatsP
                 return (
                   <tr key={row.prediction_id}>
                     <td className="py-2.5 pr-3">
-                      <span className="font-medium text-ink">
-                        {row.home_team} vs {row.away_team}
+                      <span className="inline-flex flex-wrap items-center gap-1.5 font-medium text-ink">
+                        <LogoBadge src={row.competition_logo_url} name={row.competition_code} size="xs" />
+                        <LogoBadge src={row.home_team_logo_url} name={row.home_team} size="xs" />
+                        <span>{row.home_team}</span>
+                        <span className="text-xs font-normal text-muted">vs</span>
+                        <LogoBadge src={row.away_team_logo_url} name={row.away_team} size="xs" />
+                        <span>{row.away_team}</span>
                       </span>
-                      <span className="ml-2 text-xs text-muted">{row.competition_code}</span>
                     </td>
                     <td className="py-2.5 px-3 text-ink">{isEn ? row.label_en : row.label_fr}</td>
                     <td className="py-2.5 px-3 text-right tabular-nums text-ink">

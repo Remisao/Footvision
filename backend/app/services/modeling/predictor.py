@@ -480,6 +480,7 @@ class PredictionService:
             "competition_code": comp.code,
             "competition_name": comp.name,
             "competition_country": comp.country,
+            "competition_logo_url": comp.logo_url,
             "season": match.season,
             "matchday": match.matchday,
             "venue": match.venue or home.stadium_name,

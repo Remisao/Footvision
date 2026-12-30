@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import type { MatchAnalysis } from '../api/types'
 import { formatPct, roundTo100, colonSep } from '../utils/format'
 import { ConfidenceBadge } from './ConfidenceBadge'
+import { LogoBadge } from './LogoBadge'
 
 interface MatchCardProps {
   match: MatchAnalysis
@@ -35,7 +36,10 @@ export function MatchCard({ match, onSelect }: MatchCardProps) {
       {/* En-tête : Date, compétition, dom/ext, badge de confiance */}
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
-          <span className="font-medium text-ink">{match.competition_name}</span>
+          <span className="inline-flex items-center gap-1.5 font-medium text-ink">
+            <LogoBadge src={match.competition_logo_url} name={match.competition_name} size="xs" />
+            {match.competition_name}
+          </span>
           <span aria-hidden="true">/</span>
           <span className="tabular-nums">{dateFmt.format(new Date(match.kickoff_at))}</span>
           {match.is_home_for_search !== null && (
@@ -66,13 +70,19 @@ export function MatchCard({ match, onSelect }: MatchCardProps) {
 
       {/* Confrontation et xG */}
       <div className="mb-4 flex items-center justify-between gap-3">
-        <div>
-          <h3 className="text-base font-semibold text-ink sm:text-lg">
-            {match.home_team.name}{' '}
-            <span className="font-normal text-muted">vs</span>{' '}
-            {match.away_team.name}
+        <div className="min-w-0">
+          <h3 className="flex flex-wrap items-center gap-2 text-base font-semibold text-ink sm:text-lg">
+            <span className="inline-flex items-center gap-1.5">
+              <LogoBadge src={match.home_team.logo_url} name={match.home_team.name} size="md" />
+              <span>{match.home_team.name}</span>
+            </span>
+            <span className="text-sm font-normal text-muted">vs</span>
+            <span className="inline-flex items-center gap-1.5">
+              <LogoBadge src={match.away_team.logo_url} name={match.away_team.name} size="md" />
+              <span>{match.away_team.name}</span>
+            </span>
           </h3>
-          <p className="mt-0.5 text-xs text-muted tabular-nums">
+          <p className="mt-1 text-xs text-muted tabular-nums">
             {t('match.expectedGoals')}{colonSep(lang)} {match.context.expected_home_goals.toFixed(2)} –{' '}
             {match.context.expected_away_goals.toFixed(2)}
           </p>

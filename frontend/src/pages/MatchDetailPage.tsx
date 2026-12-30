@@ -5,6 +5,7 @@ import { apiClient } from '../api/client'
 import type { MarketOption, MatchAnalysis } from '../api/types'
 import { ConfidenceBadge } from '../components/ConfidenceBadge'
 import { ProbBar } from '../components/ProbBar'
+import { LogoBadge } from '../components/LogoBadge'
 
 interface MatchDetailPageProps {
   matchId: number
@@ -149,19 +150,24 @@ export function MatchDetailPage({
       {/* En-tête du match */}
       <section className="rounded-lg border border-borderc bg-surface p-5">
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
-          <span>
-            {match.competition_name} ({match.competition_country}) | {dateFmt.format(new Date(match.kickoff_at))}
+          <span className="inline-flex flex-wrap items-center gap-1.5">
+            <LogoBadge src={match.competition_logo_url} name={match.competition_name} size="sm" />
+            <strong className="font-medium text-ink">{match.competition_name}</strong>
+            <span>({match.competition_country}) | {dateFmt.format(new Date(match.kickoff_at))}</span>
           </span>
           <span className="tabular-nums">Model: {match.model_version}</span>
         </div>
 
         <div className="mt-4 grid grid-cols-1 items-center gap-4 sm:grid-cols-3">
-          <div>
-            <h1 className="text-xl font-semibold text-ink sm:text-2xl">{match.home_team.name}</h1>
-            <p className="text-xs text-muted tabular-nums">
-              Elo {Math.round(match.context.home.elo_rating)}
-              {match.context.home.league_position ? ` | #${match.context.home.league_position}` : ''}
-            </p>
+          <div className="flex items-center gap-3">
+            <LogoBadge src={match.home_team.logo_url} name={match.home_team.name} size="lg" />
+            <div>
+              <h1 className="text-xl font-semibold text-ink sm:text-2xl">{match.home_team.name}</h1>
+              <p className="text-xs text-muted tabular-nums">
+                Elo {Math.round(match.context.home.elo_rating)}
+                {match.context.home.league_position ? ` | #${match.context.home.league_position}` : ''}
+              </p>
+            </div>
           </div>
           <div className="rounded-md bg-surface2 px-4 py-2 text-center tabular-nums">
             <p className="text-xs text-muted">{t('match.expectedGoals')}</p>
@@ -169,12 +175,15 @@ export function MatchDetailPage({
               {match.context.expected_home_goals.toFixed(2)} – {match.context.expected_away_goals.toFixed(2)}
             </p>
           </div>
-          <div className="sm:text-right">
-            <p className="text-xl font-semibold text-ink sm:text-2xl">{match.away_team.name}</p>
-            <p className="text-xs text-muted tabular-nums">
-              Elo {Math.round(match.context.away.elo_rating)}
-              {match.context.away.league_position ? ` | #${match.context.away.league_position}` : ''}
-            </p>
+          <div className="flex items-center gap-3 sm:flex-row-reverse sm:text-right">
+            <LogoBadge src={match.away_team.logo_url} name={match.away_team.name} size="lg" />
+            <div>
+              <p className="text-xl font-semibold text-ink sm:text-2xl">{match.away_team.name}</p>
+              <p className="text-xs text-muted tabular-nums">
+                Elo {Math.round(match.context.away.elo_rating)}
+                {match.context.away.league_position ? ` | #${match.context.away.league_position}` : ''}
+              </p>
+            </div>
           </div>
         </div>
 

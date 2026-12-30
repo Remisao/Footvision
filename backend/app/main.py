@@ -10,6 +10,7 @@ from app.config import get_settings
 from app.database import SessionLocal, init_db
 from app.models.db_models import Match, ModelRun
 from app.routers import daily_picks, health, matches, stats, teams
+from app.services.ingestion.football_data_org import backfill_competition_logos
 from app.services.ingestion.seed_data import seed_demo_database
 from app.services.modeling.predictor import prediction_service
 from app.services.prediction_tracker import (
@@ -26,6 +27,7 @@ async def lifespan(_app: FastAPI):
     init_db()
     db = SessionLocal()
     try:
+        backfill_competition_logos(db)
         has_matches = (db.scalar(select(func.count(Match.id))) or 0) > 0
         if not has_matches and settings.auto_seed_demo:
             seed_demo_database(db)

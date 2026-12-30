@@ -37,6 +37,35 @@ FREE_COMPETITIONS = [
     {"code": "WC", "name": "FIFA World Cup", "country": "World", "priority": 12, "co_uk": None},
 ]
 
+# Logos officiels vérifiés (HTTP 200) sur crests.football-data.org
+COMPETITION_EMBLEMS: Dict[str, str] = {
+    "PL": "https://crests.football-data.org/PL.png",
+    "PD": "https://crests.football-data.org/PD.png",
+    "BL1": "https://crests.football-data.org/BL1.png",
+    "SA": "https://crests.football-data.org/SA.png",
+    "FL1": "https://crests.football-data.org/FL1.png",
+    "CL": "https://crests.football-data.org/CL.png",
+    "PPL": "https://crests.football-data.org/PPL.png",
+    "DED": "https://crests.football-data.org/ED.png",
+    "ELC": "https://crests.football-data.org/ELC.png",
+    "BSA": "https://crests.football-data.org/bsa.png",
+    "EC": "https://crests.football-data.org/ec.png",
+    "WC": "https://crests.football-data.org/qatar.png",
+}
+
+
+def backfill_competition_logos(db: Session) -> int:
+    """Remplit les logos officiels manquants sur les compétitions déjà en base."""
+    comps = db.scalars(select(Competition)).all()
+    updated = 0
+    for c in comps:
+        if not c.logo_url and c.code in COMPETITION_EMBLEMS:
+            c.logo_url = COMPETITION_EMBLEMS[c.code]
+            updated += 1
+    if updated:
+        db.commit()
+    return updated
+
 # Correspondances connues football-data.org (normalisé) -> football-data.co.uk (normalisé)
 KNOWN_NAME_MAP: Dict[str, str] = {
     "paris saint germain": "paris sg",
@@ -134,13 +163,15 @@ class FootballDataOrgClient:
         existing = {c.code: c for c in db.scalars(select(Competition)).all()}
         changed = False
         for item in FREE_COMPETITIONS:
-            if item["code"] not in existing:
+            code = item["code"]
+            if code not in existing:
                 comp = Competition(
-                    code=item["code"],
+                    code=code,
                     name=item["name"],
                     country=item["country"],
                     priority=item["priority"],
-                    region="South America" if item["code"] == "BSA" else ("World" if item["code"] == "WC" else "Europe"),
+                    region="South America" if code == "BSA" else ("World" if code == "WC" else "Europe"),
+                    logo_url=COMPETITION_EMBLEMS.get(code),
                     has_halftime=True,
                     has_corners=False,
                     has_cards=False,
@@ -150,7 +181,10 @@ class FootballDataOrgClient:
                     football_data_co_uk_code=item["co_uk"],
                 )
                 db.add(comp)
-                existing[item["code"]] = comp
+                existing[code] = comp
+                changed = True
+            elif not existing[code].logo_url and code in COMPETITION_EMBLEMS:
+                existing[code].logo_url = COMPETITION_EMBLEMS[code]
                 changed = True
         if changed:
             db.commit()
@@ -176,6 +210,11 @@ class FootballDataOrgClient:
             params["dateTo"] = date_to
 
         payload = self._get(db, f"/competitions/{competition_code}/matches", params=params)
+        emblem = (payload.get("competition") or {}).get("emblem")
+        if emblem:
+            comp.logo_url = emblem
+        elif not comp.logo_url:
+            comp.logo_url = COMPETITION_EMBLEMS.get(competition_code)
         matches_raw: List[dict] = payload.get("matches", [])
 
         # Précharge l'état existant en mémoire (évite les doublons & les requêtes N+1 sur Neon)

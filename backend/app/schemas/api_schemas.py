@@ -120,6 +120,7 @@ class MatchAnalysisResponse(BaseModel):
     competition_code: str
     competition_name: str
     competition_country: str
+    competition_logo_url: Optional[str] = None
     season: str
     matchday: Optional[int] = None
     venue: Optional[str] = None
@@ -151,8 +152,11 @@ class DailyPickItem(BaseModel):
     kickoff_at: datetime
     competition_code: str
     competition_name: str
+    competition_logo_url: Optional[str] = None
     home_team: str
+    home_team_logo_url: Optional[str] = None
     away_team: str
+    away_team_logo_url: Optional[str] = None
     pick: MarketOption
     expected_home_goals: float
     expected_away_goals: float
@@ -195,6 +199,7 @@ class BreakdownStat(BaseModel):
     key: str
     label_fr: str
     label_en: str
+    logo_url: Optional[str] = None
     total: int
     won: int
     lost: int
@@ -222,8 +227,11 @@ class PredictionHistoryRow(BaseModel):
     match_id: int
     kickoff_at: datetime
     competition_code: str
+    competition_logo_url: Optional[str] = None
     home_team: str
+    home_team_logo_url: Optional[str] = None
     away_team: str
+    away_team_logo_url: Optional[str] = None
     market: str
     selection: str
     label_fr: str

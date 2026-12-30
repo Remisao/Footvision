@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { apiClient } from '../api/client'
 import type { DailyPicksResponse } from '../api/types'
 import { ConfidenceBadge } from '../components/ConfidenceBadge'
+import { LogoBadge } from '../components/LogoBadge'
 
 interface DailyPicksPageProps {
   onSelectMatch: (matchId: number) => void
@@ -165,7 +166,10 @@ export function DailyPicksPage({
                   <div key={item.match_id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
                     <div className="space-y-1">
                       <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
-                        <span className="font-medium text-ink">{item.competition_name}</span>
+                        <span className="inline-flex items-center gap-1.5 font-medium text-ink">
+                          <LogoBadge src={item.competition_logo_url} name={item.competition_name} size="xs" />
+                          {item.competition_name}
+                        </span>
                         <span>|</span>
                         <span className="tabular-nums">
                           {new Date(item.kickoff_at).toLocaleTimeString(isEn ? 'en-GB' : 'fr-FR', {
@@ -174,8 +178,16 @@ export function DailyPicksPage({
                           })}
                         </span>
                       </div>
-                      <p className="text-base font-semibold text-ink">
-                        {item.home_team} <span className="font-normal text-muted">vs</span> {item.away_team}
+                      <p className="flex flex-wrap items-center gap-1.5 text-base font-semibold text-ink">
+                        <span className="inline-flex items-center gap-1.5">
+                          <LogoBadge src={item.home_team_logo_url} name={item.home_team} size="sm" />
+                          {item.home_team}
+                        </span>
+                        <span className="text-sm font-normal text-muted">vs</span>
+                        <span className="inline-flex items-center gap-1.5">
+                          <LogoBadge src={item.away_team_logo_url} name={item.away_team} size="sm" />
+                          {item.away_team}
+                        </span>
                       </p>
                       <p className="text-sm text-accent font-medium">
                         {isEn ? item.pick.label_en : item.pick.label_fr}

@@ -37,6 +37,7 @@ class Competition(Base):
     country: Mapped[str] = mapped_column(String(80), nullable=False)
     priority: Mapped[int] = mapped_column(Integer, default=10, nullable=False)
     region: Mapped[str] = mapped_column(String(40), default="Europe", nullable=False)
+    logo_url: Mapped[Optional[str]] = mapped_column(String(300), nullable=True)
 
     # Indicateurs honnêtes sur la couverture réelle des données
     has_halftime: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)

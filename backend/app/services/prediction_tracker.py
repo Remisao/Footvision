@@ -303,13 +303,14 @@ def compute_app_stats(db: Session) -> dict:
     else:
         cal_buckets = []
 
-    by_comp_map: Dict[str, dict] = defaultdict(lambda: {"won": 0, "lost": 0, "probs": [], "name": ""})
+    by_comp_map: Dict[str, dict] = defaultdict(lambda: {"won": 0, "lost": 0, "probs": [], "name": "", "logo_url": None})
     by_market_map: Dict[str, dict] = defaultdict(lambda: {"won": 0, "lost": 0, "probs": []})
 
     for p in settled_preds:
         comp = p.match.competition
         c_entry = by_comp_map[comp.code]
         c_entry["name"] = comp.name
+        c_entry["logo_url"] = comp.logo_url
         c_entry["probs"].append(p.calibrated_probability)
         if p.outcome.status == "won":
             c_entry["won"] += 1
@@ -330,6 +331,7 @@ def compute_app_stats(db: Session) -> dict:
             "key": code,
             "label_fr": v["name"],
             "label_en": v["name"],
+            "logo_url": v["logo_url"],
             "total": tot,
             "won": v["won"],
             "lost": v["lost"],
@@ -379,8 +381,11 @@ def compute_app_stats(db: Session) -> dict:
             "match_id": p.match_id,
             "kickoff_at": p.match.kickoff_at,
             "competition_code": p.match.competition.code,
+            "competition_logo_url": p.match.competition.logo_url,
             "home_team": home_s,
+            "home_team_logo_url": p.match.home_team.logo_url,
             "away_team": away_s,
+            "away_team_logo_url": p.match.away_team.logo_url,
             "market": p.market,
             "selection": p.selection,
             "label_fr": lfr,

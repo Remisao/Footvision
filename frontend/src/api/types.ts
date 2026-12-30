@@ -112,6 +112,7 @@ export interface MatchAnalysis {
   competition_code: string
   competition_name: string
   competition_country: string
+  competition_logo_url?: string | null
   season: string
   matchday: number | null
   venue: string | null
@@ -143,8 +144,11 @@ export interface DailyPickItem {
   kickoff_at: string
   competition_code: string
   competition_name: string
+  competition_logo_url?: string | null
   home_team: string
+  home_team_logo_url?: string | null
   away_team: string
+  away_team_logo_url?: string | null
   pick: MarketOption
   expected_home_goals: number
   expected_away_goals: number
@@ -187,6 +191,7 @@ export interface BreakdownStat {
   key: string
   label_fr: string
   label_en: string
+  logo_url?: string | null
   total: number
   won: number
   lost: number
@@ -214,8 +219,11 @@ export interface PredictionHistoryRow {
   match_id: number
   kickoff_at: string
   competition_code: string
+  competition_logo_url?: string | null
   home_team: string
+  home_team_logo_url?: string | null
   away_team: string
+  away_team_logo_url?: string | null
   market: string
   selection: string
   label_fr: string

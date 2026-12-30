@@ -53,10 +53,21 @@ SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False, expi
 
 
 def init_db() -> None:
-    """Crée les tables si elles n'existent pas encore."""
+    """Crée les tables si elles n'existent pas encore et applique les migrations légères."""
+    from sqlalchemy import text
     from app.models import db_models  # noqa: F401 — enregistre les modèles ORM
 
     Base.metadata.create_all(bind=engine)
+
+    # Migration idempotente pour ajouter competitions.logo_url sur les bases déjà existantes
+    with engine.begin() as conn:
+        dialect = engine.dialect.name
+        if dialect == "postgresql":
+            conn.execute(text("ALTER TABLE competitions ADD COLUMN IF NOT EXISTS logo_url VARCHAR(300)"))
+        elif dialect == "sqlite":
+            cols = [row[1] for row in conn.execute(text("PRAGMA table_info(competitions)")).fetchall()]
+            if "logo_url" not in cols:
+                conn.execute(text("ALTER TABLE competitions ADD COLUMN logo_url VARCHAR(300)"))
 
 
 def get_db() -> Generator[Session, None, None]:
