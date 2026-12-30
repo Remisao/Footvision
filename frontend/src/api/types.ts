@@ -198,6 +198,8 @@ export interface ComboSummary {
   combined_odds: number
   odds_includes_estimates: boolean
   real_combined_probability: number
+  min_odds?: number | null
+  max_odds?: number | null
   min_odds_met?: boolean
   picks: DailyPickItem[]
 }
@@ -214,6 +216,9 @@ export interface DailyPicksResponse {
   message_fr: string
   message_en: string
   main_combo: ComboSummary | null
+  combo_15_25?: ComboSummary | null
+  combo_25_35?: ComboSummary | null
+  combo_100_plus?: ComboSummary | null
   safe_combo: ComboSummary | null
   data_mode: string
 }

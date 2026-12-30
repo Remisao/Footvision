@@ -206,6 +206,8 @@ class ComboSummary(BaseModel):
     combined_odds: float
     odds_includes_estimates: bool
     real_combined_probability: float
+    min_odds: Optional[float] = None
+    max_odds: Optional[float] = None
     min_odds_met: bool = True
     picks: List[DailyPickItem]
 
@@ -222,6 +224,9 @@ class DailyPicksResponse(BaseModel):
     message_fr: str
     message_en: str
     main_combo: Optional[ComboSummary] = None
+    combo_15_25: Optional[ComboSummary] = None
+    combo_25_35: Optional[ComboSummary] = None
+    combo_100_plus: Optional[ComboSummary] = None
     safe_combo: Optional[ComboSummary] = None
     data_mode: str
 

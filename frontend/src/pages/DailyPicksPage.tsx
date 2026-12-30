@@ -14,6 +14,14 @@ interface DailyPicksPageProps {
   onLoaded: () => void
 }
 
+type ComboMode = 'main' | '15_25' | '25_35' | '100_plus' | 'safe'
+
+function formatCombinedProb(prob: number, isEn: boolean): string {
+  const pct = prob * 100
+  const digits = pct < 0.1 ? 3 : pct < 1 ? 2 : 1
+  return isEn ? `${pct.toFixed(digits)}%` : `${pct.toFixed(digits)} %`
+}
+
 export function DailyPicksPage({
   onSelectMatch,
   refreshNonce,
@@ -24,7 +32,7 @@ export function DailyPicksPage({
   const isEn = i18n.language === 'en'
   const todayUtc = new Date().toISOString().slice(0, 10)
   const [date, setDate] = useState(todayUtc)
-  const [mode, setMode] = useState<'main' | 'safe'>('main')
+  const [mode, setMode] = useState<ComboMode>('main')
   const [data, setData] = useState<DailyPicksResponse | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(false)
@@ -51,7 +59,43 @@ export function DailyPicksPage({
     }
   }, [date, refreshNonce, onSlowServer, onLoaded])
 
-  const activeCombo = data ? (mode === 'safe' && data.safe_combo ? data.safe_combo : data.main_combo) : null
+  const comboMap = data
+    ? {
+        main: data.main_combo,
+        '15_25': data.combo_15_25 ?? null,
+        '25_35': data.combo_25_35 ?? null,
+        '100_plus': data.combo_100_plus ?? null,
+        safe: data.safe_combo,
+      }
+    : null
+
+  const activeCombo = comboMap ? (comboMap[mode] ?? comboMap.main) : null
+
+  const oddsRangeLabel = (() => {
+    if (!activeCombo || !data) return ''
+    if (mode === 'safe') return `max ${(activeCombo.max_odds ?? data.max_combined_odds).toFixed(2)}`
+    const minV = activeCombo.min_odds ?? (mode === '15_25' ? 15 : mode === '25_35' ? 25 : mode === '100_plus' ? 100 : data.min_combined_odds ?? 5)
+    if (mode === '100_plus' || activeCombo.max_odds === null) {
+      return `min ${minV.toFixed(2)}+`
+    }
+    const maxV = activeCombo.max_odds ?? (mode === '15_25' ? 25 : mode === '25_35' ? 35 : data.max_combined_odds)
+    return `min ${minV.toFixed(2)} – max ${maxV.toFixed(2)}`
+  })()
+
+  const modeTabs: Array<{ id: ComboMode; label: string; count: number; safe?: boolean }> = [
+    { id: 'main', label: t('daily.mainCombo'), count: data?.main_combo?.picks_count ?? 0 },
+    { id: '15_25', label: t('daily.combo1525'), count: data?.combo_15_25?.picks_count ?? 0 },
+    { id: '25_35', label: t('daily.combo2535'), count: data?.combo_25_35?.picks_count ?? 0 },
+    { id: '100_plus', label: t('daily.combo100Plus'), count: data?.combo_100_plus?.picks_count ?? 0 },
+    { id: 'safe', label: t('daily.safeCombo'), count: data?.safe_combo?.picks_count ?? 0, safe: true },
+  ]
+
+  const warningText =
+    mode === '100_plus'
+      ? t('daily.warningUltraHighOdds')
+      : mode === '15_25' || mode === '25_35'
+        ? t('daily.warningHighOdds')
+        : t('daily.warningIndependent')
 
   return (
     <div className="space-y-6">
@@ -100,23 +144,19 @@ export function DailyPicksPage({
             </div>
             <div className="rounded-lg border border-borderc bg-surface p-4 tabular-nums">
               <p className="text-xs text-muted">{t('daily.reliable')}</p>
-              <p className="mt-1 text-2xl font-semibold text-accent">{data.reliable_matches_count}</p>
+              <p className="mt-1 text-2xl font-semibold text-accent">{activeCombo?.picks_count ?? data.reliable_matches_count}</p>
             </div>
             <div className="rounded-lg border border-borderc bg-surface p-4 tabular-nums">
               <p className="text-xs text-muted">{t('daily.combinedOdds')}</p>
               <p className="mt-1 text-2xl font-semibold text-ink">
                 {activeCombo ? activeCombo.combined_odds.toFixed(2) : '—'}
               </p>
-              <p className="text-[11px] text-muted">
-                {mode === 'main'
-                  ? `min ${(data.min_combined_odds ?? 5).toFixed(2)} – max ${data.max_combined_odds.toFixed(2)}`
-                  : `max ${data.max_combined_odds.toFixed(2)}`}
-              </p>
+              <p className="text-[11px] text-muted">{oddsRangeLabel}</p>
             </div>
             <div className="rounded-lg border border-borderc bg-surface p-4 tabular-nums">
               <p className="text-xs text-muted">{t('daily.realProb')}</p>
               <p className="mt-1 text-2xl font-semibold text-ink">
-                {activeCombo ? `${(activeCombo.real_combined_probability * 100).toFixed(1)} %` : '—'}
+                {activeCombo ? formatCombinedProb(activeCombo.real_combined_probability, isEn) : '—'}
               </p>
             </div>
           </div>
@@ -131,40 +171,47 @@ export function DailyPicksPage({
             </div>
           ) : (
             <div className="space-y-4">
-              {/* Sélecteur Principal vs Sécurisé */}
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="inline-flex rounded-lg border border-borderc bg-surface p-1">
-                  <button
-                    type="button"
-                    onClick={() => setMode('main')}
-                    className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
-                      mode === 'main' ? 'bg-accent text-white' : 'text-muted hover:text-ink'
-                    }`}
-                  >
-                    {t('daily.mainCombo')} ({data.main_combo?.picks_count ?? 0})
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setMode('safe')}
-                    className={`inline-flex items-center gap-1 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
-                      mode === 'safe' ? 'bg-accent text-white' : 'text-muted hover:text-ink'
-                    }`}
-                  >
-                    <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                    {t('daily.safeCombo')} ({data.safe_combo?.picks_count ?? 0})
-                  </button>
+              {/* Sélecteur de palier de cote : 5–15, 15–25, 25–35, 100+, Sécurisé */}
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap gap-1 rounded-lg border border-borderc bg-surface p-1">
+                  {modeTabs.map((tab) => {
+                    const isAvailable = comboMap ? Boolean(comboMap[tab.id]) : false
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        disabled={!isAvailable}
+                        onClick={() => setMode(tab.id)}
+                        className={`inline-flex items-center gap-1 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors disabled:opacity-40 ${
+                          mode === tab.id
+                            ? tab.id === '100_plus'
+                              ? 'bg-amber-600 text-white dark:bg-amber-500'
+                              : 'bg-accent text-white'
+                            : 'text-muted hover:bg-surface2 hover:text-ink'
+                        }`}
+                      >
+                        {tab.safe && <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />}
+                        <span>{tab.label}</span>
+                        <span className="tabular-nums opacity-80">({tab.count})</span>
+                      </button>
+                    )
+                  })}
                 </div>
               </div>
 
-              {/* Avertissement mathématique honnête */}
-              <div className="flex items-start gap-2.5 rounded-lg border border-amber-700/20 bg-amber-50 p-3.5 text-xs text-amber-900 dark:border-amber-400/20 dark:bg-amber-950/40 dark:text-amber-200">
+              {/* Avertissement mathématique honnête adapté au palier choisi */}
+              <div className={`flex items-start gap-2.5 rounded-lg border p-3.5 text-xs ${
+                mode === '100_plus'
+                  ? 'border-red-700/25 bg-red-50 text-red-900 dark:border-red-400/25 dark:bg-red-950/40 dark:text-red-200'
+                  : 'border-amber-700/20 bg-amber-50 text-amber-900 dark:border-amber-400/20 dark:bg-amber-950/40 dark:text-amber-200'
+              }`}>
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                 <div className="space-y-1">
-                  <p>{t('daily.warningIndependent')}</p>
-                  {mode === 'main' && activeCombo.min_odds_met === false && (
+                  <p className={mode === '100_plus' ? 'font-medium' : ''}>{warningText}</p>
+                  {mode !== 'safe' && activeCombo.min_odds_met === false && (
                     <p className="font-medium">
                       {t('daily.minOddsNotMet', {
-                        min: (data.min_combined_odds ?? 5).toFixed(2),
+                        min: (activeCombo.min_odds ?? (mode === '15_25' ? 15 : mode === '25_35' ? 25 : mode === '100_plus' ? 100 : data.min_combined_odds ?? 5)).toFixed(2),
                         odds: activeCombo.combined_odds.toFixed(2),
                       })}
                     </p>

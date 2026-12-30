@@ -149,6 +149,51 @@ def test_daily_combo_upgrades_toward_min_odds():
     assert small["min_odds_met"] is False
     assert small["combined_odds"] < 5.0
 
+    # Tests des nouveaux paliers : 15-25, 25-35 et 100+
+    def make_rich_candidate(mid: int):
+        opts = [
+            {
+                "market": "over_under", "selection": "O0.5", "label_fr": "Plus de 0,5",
+                "label_en": "Over 0.5", "raw_probability": 0.90, "calibrated_probability": 0.90,
+                "odds": 1.10, "odds_is_estimated": True, "confidence_tier": "high", "is_recommended": True,
+            },
+            {
+                "market": "over_under", "selection": "O1.5", "label_fr": "Plus de 1,5",
+                "label_en": "Over 1.5", "raw_probability": 0.72, "calibrated_probability": 0.72,
+                "odds": 1.32, "odds_is_estimated": True, "confidence_tier": "moderate", "is_recommended": False,
+            },
+            {
+                "market": "one_x_two", "selection": "1", "label_fr": "Victoire dom.",
+                "label_en": "Home win", "raw_probability": 0.56, "calibrated_probability": 0.56,
+                "odds": 1.72, "odds_is_estimated": True, "confidence_tier": "low", "is_recommended": False,
+            },
+        ]
+        return {
+            "match_id": mid, "kickoff_at": datetime.now(timezone.utc),
+            "competition_code": "PL", "competition_name": "Premier League", "competition_logo_url": None,
+            "home_team": f"H{mid}", "home_team_logo_url": None, "away_team": f"A{mid}", "away_team_logo_url": None,
+            "pick": opts[0], "eligible_options": opts,
+            "expected_home_goals": 1.8, "expected_away_goals": 0.9,
+            "base_expl_fr": "Test. Option retenue : Plus de 0,5 (90 %).",
+            "base_expl_en": "Test. Selected option: Over 0.5 (90%).",
+            "is_demo": True,
+        }
+
+    rich = [make_rich_candidate(i) for i in range(14)]
+    c15_25 = _build_main_combo_with_range(rich, min_odds=15.0, max_odds=25.0, max_picks=20, label="range_15_25", floor_tiers=(0.80, 0.72, 0.65, 0.55))
+    assert c15_25 is not None and c15_25["min_odds_met"] is True
+    assert 15.0 <= c15_25["combined_odds"] <= 25.0
+
+    c25_35 = _build_main_combo_with_range(rich, min_odds=25.0, max_odds=35.0, max_picks=20, label="range_25_35", floor_tiers=(0.80, 0.72, 0.65, 0.55, 0.45))
+    assert c25_35 is not None and c25_35["min_odds_met"] is True
+    assert 25.0 <= c25_35["combined_odds"] <= 35.0
+
+    c100 = _build_main_combo_with_range(rich, min_odds=100.0, max_odds=None, max_picks=20, label="high_100_plus", floor_tiers=(0.80, 0.72, 0.65, 0.55, 0.45, 0.35))
+    assert c100 is not None and c100["min_odds_met"] is True
+    assert c100["combined_odds"] >= 100.0
+    assert c100["real_combined_probability"] > 0.0
+
+
 
 def test_openfootball_parser_and_aliases():
     from app.services.ingestion.football_data_co_uk import CO_UK_LEAGUE_CODES, EXTRA_LEAGUE_CODES
