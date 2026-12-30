@@ -16,7 +16,7 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    app_name: str = "Calibré — Football Prediction API"
+    app_name: str = "Footvision — Football Prediction API"
     app_version: str = "1.0.0"
     api_prefix: str = "/api/v1"
 

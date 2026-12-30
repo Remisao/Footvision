@@ -19,16 +19,16 @@ export function ProbBar({
   const pct = Math.round(probability * 1000) / 10
   const fillClass =
     probability >= 0.8
-      ? 'bg-emerald-600 dark:bg-emerald-400'
+      ? 'bg-accent'
       : probability >= 0.65
-        ? 'bg-amber-600 dark:bg-amber-400'
+        ? 'bg-amber-500 dark:bg-amber-400'
         : 'bg-slate-500 dark:bg-slate-400'
 
   const textClass =
     probability >= 0.8
-      ? 'text-emerald-800 dark:text-emerald-300 font-semibold'
+      ? 'text-accent font-semibold'
       : probability >= 0.65
-        ? 'text-amber-800 dark:text-amber-300 font-medium'
+        ? 'text-amber-700 dark:text-amber-300 font-medium'
         : 'text-ink font-medium'
 
   return (

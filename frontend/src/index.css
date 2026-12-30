@@ -2,26 +2,30 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Mode clair : pitch-light cohérent avec l'identité verte et bleu nuit de Footvision */
 :root {
-  --bg: #f7f8f6;
+  --bg: #f3f7f4;
   --surface: #ffffff;
-  --surface-2: #eff2ee;
-  --ink: #11181c;
-  --ink-muted: #526068;
-  --border: #dce2dd;
-  --accent: #0e6f4e;
-  --accent-soft: #e3f3ec;
+  --surface-2: #e7f0e9;
+  --ink: #06131e;
+  --ink-muted: #465d6b;
+  --border: #cddcd1;
+  --accent: #148f2e;
+  --accent-soft: #dff4e2;
+  --accent-ink: #ffffff;
 }
 
+/* Mode sombre (défaut Footvision) : bleu nuit stade (#010A13) + vert gazon lumineux (#4BD647) */
 .dark {
-  --bg: #0f1417;
-  --surface: #171e22;
-  --surface-2: #1f292e;
-  --ink: #edf2ef;
-  --ink-muted: #94a3a8;
-  --border: #2a353b;
-  --accent: #34b684;
-  --accent-soft: #153328;
+  --bg: #040d16;
+  --surface: #0b1824;
+  --surface-2: #122434;
+  --ink: #f2f7f4;
+  --ink-muted: #8ea5b3;
+  --border: #1d3546;
+  --accent: #4bd647;
+  --accent-soft: rgba(75, 214, 71, 0.14);
+  --accent-ink: #03140a;
 }
 
 @layer base {
@@ -34,6 +38,14 @@
     background-color: var(--bg);
     color: var(--ink);
     font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+  }
+
+  .dark body {
+    background-image:
+      radial-gradient(ellipse 80% 340px at 50% -100px, rgba(75, 214, 71, 0.12), transparent 68%),
+      radial-gradient(ellipse 50% 240px at 10% -40px, rgba(32, 96, 130, 0.14), transparent 70%),
+      radial-gradient(ellipse 50% 240px at 90% -40px, rgba(32, 96, 130, 0.14), transparent 70%);
+    background-repeat: no-repeat;
   }
 }
 

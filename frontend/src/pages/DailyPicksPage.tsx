@@ -185,8 +185,8 @@ export function DailyPicksPage({
                         className={`inline-flex items-center gap-1 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors disabled:opacity-40 ${
                           mode === tab.id
                             ? tab.id === '100_plus'
-                              ? 'bg-amber-600 text-white dark:bg-amber-500'
-                              : 'bg-accent text-white'
+                              ? 'bg-amber-600 text-white dark:bg-amber-500 dark:text-[#0b0e11]'
+                              : 'bg-accent text-accentInk'
                             : 'text-muted hover:bg-surface2 hover:text-ink'
                         }`}
                       >

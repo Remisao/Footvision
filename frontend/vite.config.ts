@@ -7,27 +7,33 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['icon.svg', 'icon-maskable.svg'],
+      includeAssets: ['favicon.png', 'apple-touch-icon.png', 'footvision-logo.png'],
       manifest: {
-        name: 'Calibré — Pronostics Football',
-        short_name: 'Calibré',
+        name: 'Footvision — Prédictions Foot',
+        short_name: 'Footvision',
         description: 'Estimations statistiques calibrées de football (Dixon-Coles, Elo, LightGBM).',
-        theme_color: '#0E6F4E',
-        background_color: '#0F1417',
+        theme_color: '#050E17',
+        background_color: '#010A13',
         display: 'standalone',
         start_url: '/',
         lang: 'fr',
         icons: [
           {
-            src: '/icon.svg',
-            sizes: 'any',
-            type: 'image/svg+xml',
+            src: '/pwa-192x192.png',
+            sizes: '192x192',
+            type: 'image/png',
             purpose: 'any',
           },
           {
-            src: '/icon-maskable.svg',
-            sizes: 'any',
-            type: 'image/svg+xml',
+            src: '/pwa-512x512.png',
+            sizes: '512x512',
+            type: 'image/png',
+            purpose: 'any',
+          },
+          {
+            src: '/pwa-maskable-512x512.png',
+            sizes: '512x512',
+            type: 'image/png',
             purpose: 'maskable',
           },
         ],
@@ -39,7 +45,7 @@ export default defineConfig({
             urlPattern: ({ url }) => url.pathname.startsWith('/api/v1/'),
             handler: 'NetworkFirst',
             options: {
-              cacheName: 'calibre-api-cache-v1',
+              cacheName: 'footvision-api-cache-v1',
               networkTimeoutSeconds: 8,
               expiration: {
                 maxEntries: 80,

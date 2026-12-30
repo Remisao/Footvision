@@ -13,7 +13,7 @@ export function ConfidenceBadge({ tier, probability, compact = false }: Confiden
 
   if (tier === 'high') {
     return (
-      <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-700/20 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-800 dark:border-emerald-400/25 dark:bg-emerald-950/60 dark:text-emerald-300">
+      <span className="inline-flex items-center gap-1.5 rounded-md border border-accent/35 bg-accentSoft px-2.5 py-1 text-xs font-semibold text-accent">
         <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
         <span>{compact && pct ? pct : t('confidence.high')}</span>
       </span>

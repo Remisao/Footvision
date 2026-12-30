@@ -158,7 +158,7 @@ export function AppStatsPage({ refreshNonce, onSlowServer, onLoaded }: AppStatsP
               />
               <Legend wrapperStyle={{ fontSize: '12px' }} />
               <Bar dataKey="predicted" name={t('stats.predicted')} fill="#64748B" radius={[4, 4, 0, 0]} />
-              <Bar dataKey="actual" name={t('stats.actual')} fill="#0E6F4E" radius={[4, 4, 0, 0]} />
+              <Bar dataKey="actual" name={t('stats.actual')} fill="var(--accent)" radius={[4, 4, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </div>

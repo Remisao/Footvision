@@ -51,7 +51,7 @@ export function App() {
   const [dark, setDark] = useState(() => {
     const saved = window.localStorage.getItem('calibre_theme')
     if (saved) return saved === 'dark'
-    return window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false
+    return true
   })
 
   // Application du thème sombre/clair
@@ -149,9 +149,15 @@ export function App() {
               onClick={() => setView('search')}
               className="flex items-center gap-2.5 text-left"
             >
-              <img src="/icon.svg" alt="" className="h-7 w-7 rounded-md" />
+              <img
+                src="/footvision-logo.png"
+                alt="Footvision"
+                className="h-9 w-9 rounded-lg border border-accent/40 object-cover shadow-sm"
+              />
               <div>
-                <p className="text-base font-bold leading-none text-ink">{t('brand')}</p>
+                <p className="font-brand text-lg font-extrabold italic leading-none tracking-tight text-ink">
+                  Foot<span className="text-accent">vision</span>
+                </p>
                 <p className="hidden text-[11px] text-muted sm:block">{t('tagline')}</p>
               </div>
             </button>
@@ -270,7 +276,7 @@ export function App() {
                   <span
                     className={`rounded px-2 py-0.5 text-[11px] font-medium ${
                       health.data_mode === 'live'
-                        ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                        ? 'bg-accentSoft text-accent border border-accent/30'
                         : 'bg-amber-50 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300'
                     }`}
                   >
