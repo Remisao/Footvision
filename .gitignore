@@ -12,11 +12,14 @@ __pycache__/
 backend/data/*.db
 backend/data/*.db-*
 backend/artifacts/*.joblib
+artifacts/
+data/
 
 # Node / Vite
 frontend/node_modules/
 frontend/dist/
 frontend/dev-dist/
+frontend/tsconfig.tsbuildinfo
 
 # Système / IDE
 .DS_Store

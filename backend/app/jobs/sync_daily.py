@@ -14,7 +14,7 @@ from app.database import SessionLocal, init_db
 from app.models.db_models import Match
 from app.services.ingestion.cache import purge_expired_cache
 from app.services.ingestion.football_data_co_uk import CO_UK_LEAGUE_CODES, sync_recent_co_uk_seasons
-from app.services.ingestion.football_data_org import FootballDataOrgClient
+from app.services.ingestion.football_data_org import FootballDataOrgClient, deduplicate_teams
 from app.services.ingestion.odds_api import OddsApiClient
 from app.services.ingestion.openfootball import sync_openfootball_upcoming
 from app.services.ingestion.weather_open_meteo import fetch_match_weather
@@ -34,6 +34,9 @@ def main() -> None:
 
         fd_client = FootballDataOrgClient()
         fd_client.upsert_competitions(db)
+        merged_before = deduplicate_teams(db)
+        if merged_before:
+            logger.info("Doublons d'équipes fusionnés (avant synchro) : %d", merged_before)
         if fd_client.is_configured:
             logger.info("Synchronisation football-data.org en cours...")
             stats = fd_client.sync_all_free_competitions(db)

@@ -9,11 +9,11 @@ interface LogoBadgeProps {
   lightBacking?: boolean
 }
 
-const SIZE_CLASSES: Record<NonNullable<LogoBadgeProps['size']>, { box: string; img: string; text: string }> = {
-  xs: { box: 'h-4 w-4', img: 'h-3.5 w-3.5', text: 'text-[8px]' },
-  sm: { box: 'h-5 w-5', img: 'h-4 w-4', text: 'text-[9px]' },
-  md: { box: 'h-7 w-7', img: 'h-5.5 w-5.5', text: 'text-[10px]' },
-  lg: { box: 'h-11 w-11', img: 'h-9 w-9', text: 'text-xs' },
+const SIZE_CLASSES: Record<NonNullable<LogoBadgeProps['size']>, { box: string; text: string }> = {
+  xs: { box: 'h-4 w-4', text: 'text-[8px]' },
+  sm: { box: 'h-5 w-5', text: 'text-[9px]' },
+  md: { box: 'h-7 w-7', text: 'text-[10px]' },
+  lg: { box: 'h-11 w-11', text: 'text-xs' },
 }
 
 function getInitials(name: string): string {

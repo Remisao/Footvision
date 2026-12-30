@@ -9,7 +9,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Dict, List, Optional, Set, Tuple
 
 import httpx
-from sqlalchemy import select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
@@ -168,6 +168,9 @@ KNOWN_NAME_MAP: Dict[str, str] = {
     "olympiakos piraeus": "olympiakos",
     "paok thessaloniki": "paok",
     "volos": "volos nfc",
+    "pae aek": "aek",
+    "aek athens": "aek",
+    "aek athenes": "aek",
     # Suisse (openfootball -> co.uk SWZ)
     "lausanne sport": "lausanne",
     "lausanne-sport": "lausanne",
@@ -176,6 +179,7 @@ KNOWN_NAME_MAP: Dict[str, str] = {
     "zurich": "zurich",
     # Brésil (football-data.org -> co.uk BRA)
     "flamengo regatas": "flamengo",
+    "flamengo rj": "flamengo",
     "cr flamengo": "flamengo",
     "se palmeiras": "palmeiras",
     "sc corinthians paulista": "corinthians",
@@ -185,7 +189,16 @@ KNOWN_NAME_MAP: Dict[str, str] = {
     "botafogo fr": "botafogo",
     "botafogo": "botafogo rj",
     "atletico mineiro": "atletico mg",
+    "clube atletico mineiro": "atletico mg",
+    "atletico-mg": "atletico mg",
+    "ca mineiro": "atletico mg",
+    "mineiro": "atletico mg",
     "athletico paranaense": "athletico pr",
+    "atletico paranaense": "athletico pr",
+    "athletico-pr": "athletico pr",
+    "ca paranaense": "athletico pr",
+    "paranaense": "athletico pr",
+    "clube do remo": "remo",
     "gremio fbpa": "gremio",
     "sc internacional": "internacional",
     "fluminense": "fluminense",
@@ -215,6 +228,98 @@ def _norm_name(name: str) -> str:
     s = re.sub(r"\b(fc|afc|cf|sc|ac|as|ss|rc|ud|cd|sd|sv|vfb|vfl|tsg|fsv|bsc|rb|fk|sk|bv|cr|se|ec)\b", " ", s)
     s = re.sub(r"\s+", " ", s).strip()
     return KNOWN_NAME_MAP.get(s, s)
+
+
+_GENERIC_COUNTRIES = {"Europe", "World", "Unknown", ""}
+
+
+def deduplicate_teams(db: Session) -> int:
+    """Fusionne les doublons d'équipes avérés (même nom normalisé et pays compatible).
+
+    Conserve le club ayant le plus de matchs historiques, récupère son logo/external_id
+    officiel football-data.org si absent, et réassigne matchs et alias sans erreur d'unicité.
+    """
+    teams = db.scalars(select(Team).order_by(Team.id.asc())).all()
+    if not teams:
+        return 0
+
+    home_counts = dict(db.execute(select(Match.home_team_id, func.count()).group_by(Match.home_team_id)).all())
+    away_counts = dict(db.execute(select(Match.away_team_id, func.count()).group_by(Match.away_team_id)).all())
+    match_count = {t.id: int(home_counts.get(t.id, 0)) + int(away_counts.get(t.id, 0)) for t in teams}
+
+    groups: Dict[str, List[Team]] = {}
+    for t in teams:
+        groups.setdefault(_norm_name(t.name), []).append(t)
+
+    merged = 0
+    for norm_key, group in groups.items():
+        if len(group) < 2 or not norm_key:
+            continue
+        # Vérifie la compatibilité des pays pour ne jamais fusionner deux clubs homonymes de pays distincts
+        specific_countries = {t.country for t in group if t.country not in _GENERIC_COUNTRIES}
+        if len(specific_countries) > 1:
+            continue
+
+        # Choisit l'équipe principale : celle qui a le plus de matchs (puis Elo non-neutre, puis logo)
+        group.sort(
+            key=lambda t: (match_count.get(t.id, 0), 1 if t.elo_rating != 1500.0 else 0, 1 if t.logo_url else 0, -t.id),
+            reverse=True,
+        )
+        keeper = group[0]
+        keeper_aliases: Set[Tuple[str, str]] = {
+            (a.alias, a.source)
+            for a in db.scalars(select(TeamAlias).where(TeamAlias.team_id == keeper.id)).all()
+        }
+
+        for dup in group[1:]:
+            if dup.id == keeper.id:
+                continue
+            # Vérifie qu'aucun match n'oppose keeper à dup
+            self_match = db.scalar(
+                select(Match.id).where(
+                    ((Match.home_team_id == keeper.id) & (Match.away_team_id == dup.id))
+                    | ((Match.home_team_id == dup.id) & (Match.away_team_id == keeper.id))
+                ).limit(1)
+            )
+            if self_match is not None:
+                continue
+
+            if not keeper.logo_url and dup.logo_url:
+                keeper.logo_url = dup.logo_url
+            if keeper.country in _GENERIC_COUNTRIES and dup.country not in _GENERIC_COUNTRIES:
+                keeper.country = dup.country
+            if not keeper.external_id and dup.external_id:
+                ext_to_copy = dup.external_id
+                dup.external_id = None
+                db.flush()  # Libère la contrainte UNIQUE avant réattribution
+                keeper.external_id = ext_to_copy
+
+            db.execute(update(Match).where(Match.home_team_id == dup.id).values(home_team_id=keeper.id))
+            db.execute(update(Match).where(Match.away_team_id == dup.id).values(away_team_id=keeper.id))
+
+            dup_aliases = db.scalars(select(TeamAlias).where(TeamAlias.team_id == dup.id)).all()
+            for alias in dup_aliases:
+                key = (alias.alias, alias.source)
+                if key in keeper_aliases:
+                    db.execute(delete(TeamAlias).where(TeamAlias.id == alias.id))
+                else:
+                    keeper_aliases.add(key)
+                    db.execute(update(TeamAlias).where(TeamAlias.id == alias.id).values(team_id=keeper.id))
+
+            # Enregistre le nom brut du doublon comme alias pour bloquer toute recréation future
+            extra_key = (dup.name, "merged_dedup")
+            if extra_key not in keeper_aliases:
+                keeper_aliases.add(extra_key)
+                db.add(TeamAlias(team_id=keeper.id, alias=dup.name, source="merged_dedup"))
+
+            db.flush()
+            print(f"[dedup] Fusion '{dup.name}' (#{dup.id}) -> '{keeper.name}' (#{keeper.id})", flush=True)
+            db.execute(delete(Team).where(Team.id == dup.id))
+            merged += 1
+
+    if merged:
+        db.commit()
+    return merged
 
 
 class FootballDataOrgClient:

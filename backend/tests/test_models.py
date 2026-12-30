@@ -175,6 +175,10 @@ Sat Jan 2 2027
     assert _norm_name("Olympiakos Piraeus") == "olympiakos"
     assert _norm_name("FC Sankt Gallen") == "st gallen"
     assert _norm_name("CR Vasco da Gama") == "vasco"
+    assert _norm_name("CR Flamengo") == _norm_name("Flamengo RJ") == "flamengo"
+    assert _norm_name("CA Mineiro") == _norm_name("Atletico-MG") == "atletico mg"
+    assert _norm_name("CA Paranaense") == _norm_name("Athletico-PR") == "athletico pr"
+    assert _norm_name("PAE AEK") == _norm_name("AEK") == "aek"
     assert "SC0" in CO_UK_LEAGUE_CODES
     assert {"ARG", "NOR", "RUS", "BSA", "SWZ"}.issubset(EXTRA_LEAGUE_CODES.keys())
 
