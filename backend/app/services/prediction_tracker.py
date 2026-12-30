@@ -105,6 +105,15 @@ def snapshot_upcoming_predictions(db: Session, limit: int = 120) -> int:
         .limit(limit)
     ).unique().all()
 
+    existing_keys = {
+        (row[0], row[1], row[2], row[3])
+        for row in db.execute(
+            select(Prediction.match_id, Prediction.market, Prediction.selection, Prediction.model_version).where(
+                Prediction.model_version == model_version
+            )
+        ).all()
+    }
+
     created = 0
     for match in upcoming:
         analysis = prediction_service.analyze_match(db, match)
@@ -114,16 +123,10 @@ def snapshot_upcoming_predictions(db: Session, limit: int = 120) -> int:
             to_log.append(best)
 
         for opt in to_log:
-            existing = db.scalar(
-                select(Prediction).where(
-                    Prediction.match_id == match.id,
-                    Prediction.market == opt["market"],
-                    Prediction.selection == opt["selection"],
-                    Prediction.model_version == model_version,
-                )
-            )
-            if existing is not None:
+            key = (match.id, opt["market"], opt["selection"], model_version)
+            if key in existing_keys:
                 continue
+            existing_keys.add(key)
             is_best = bool(best and opt["market"] == best["market"] and opt["selection"] == best["selection"])
             db.add(
                 Prediction(
