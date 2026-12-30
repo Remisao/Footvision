@@ -55,13 +55,18 @@ def test_api_end_to_end():
         assert res.status_code == 200
         found = res.json()
         assert len(found) >= 1
+        assert found[0]["upcoming_count"] >= 1
+        assert found[0]["finished_count"] >= 1
         team_id = found[0]["id"]
 
-        # 3. 5 prochains matchs
+        # 3. 5 prochains matchs + profil historique réel
         up = client.get(f"/api/v1/teams/{team_id}/upcoming")
         assert up.status_code == 200
         up_data = up.json()
         assert up_data["count"] >= 1
+        assert len(up_data["recent_matches"]) >= 1
+        assert up_data["team_profile"] is not None
+        assert up_data["team_profile"]["total_finished"] >= 1
         first_match = up_data["matches"][0]
         assert len(first_match["top_scenarios"]) == 5
         assert "1x2" not in first_match["markets"]  # nommé one_x_two

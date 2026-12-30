@@ -30,6 +30,8 @@ class TeamSummary(BaseModel):
     elo_rating: float
     stadium_name: Optional[str] = None
     is_demo: bool = False
+    upcoming_count: int = 0
+    finished_count: int = 0
 
 
 class MarketOption(BaseModel):
@@ -141,10 +143,40 @@ class MatchAnalysisResponse(BaseModel):
     context: MatchContext
 
 
+class RecentMatchSummary(BaseModel):
+    match_id: int
+    kickoff_at: datetime
+    competition_code: str
+    competition_name: str
+    competition_logo_url: Optional[str] = None
+    is_home: bool
+    opponent_name: str
+    opponent_logo_url: Optional[str] = None
+    team_goals: int
+    opponent_goals: int
+    result: str  # "W", "D", "L"
+
+
+class TeamProfileSummary(BaseModel):
+    total_finished: int
+    last_match_date: Optional[datetime] = None
+    last5_record: str
+    last10_record: str
+    last5_results: List[str]
+    avg_goals_for: float
+    avg_goals_against: float
+    home_avg_for: Optional[float] = None
+    home_avg_against: Optional[float] = None
+    away_avg_for: Optional[float] = None
+    away_avg_against: Optional[float] = None
+
+
 class UpcomingMatchesResponse(BaseModel):
     team: TeamSummary
     count: int
     matches: List[MatchAnalysisResponse]
+    recent_matches: List[RecentMatchSummary] = []
+    team_profile: Optional[TeamProfileSummary] = None
 
 
 class DailyPickItem(BaseModel):

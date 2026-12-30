@@ -22,6 +22,8 @@ export interface TeamSummary {
   elo_rating: number
   stadium_name: string | null
   is_demo: boolean
+  upcoming_count?: number
+  finished_count?: number
 }
 
 export interface MarketOption {
@@ -133,10 +135,40 @@ export interface MatchAnalysis {
   context: MatchContext
 }
 
+export interface RecentMatchSummary {
+  match_id: number
+  kickoff_at: string
+  competition_code: string
+  competition_name: string
+  competition_logo_url?: string | null
+  is_home: boolean
+  opponent_name: string
+  opponent_logo_url?: string | null
+  team_goals: number
+  opponent_goals: number
+  result: 'W' | 'D' | 'L'
+}
+
+export interface TeamProfileSummary {
+  total_finished: number
+  last_match_date: string | null
+  last5_record: string
+  last10_record: string
+  last5_results: Array<'W' | 'D' | 'L'>
+  avg_goals_for: number
+  avg_goals_against: number
+  home_avg_for: number | null
+  home_avg_against: number | null
+  away_avg_for: number | null
+  away_avg_against: number | null
+}
+
 export interface UpcomingMatchesResponse {
   team: TeamSummary
   count: number
   matches: MatchAnalysis[]
+  recent_matches?: RecentMatchSummary[]
+  team_profile?: TeamProfileSummary | null
 }
 
 export interface DailyPickItem {

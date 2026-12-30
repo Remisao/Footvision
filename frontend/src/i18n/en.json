@@ -28,7 +28,20 @@
     "noUpcoming": "No upcoming fixtures found in the database for this team.",
     "homeTag": "Home",
     "awayTag": "Away",
-    "viewAnalysis": "Full analysis"
+    "viewAnalysis": "Full analysis",
+    "upcomingBadge": "{{count}} upcoming",
+    "historyBadge": "History only",
+    "noUpcomingExplained": "No upcoming fixtures are currently available for free for this club (off-season or schedule absent from free sources). Here is its real statistical profile from past matches.",
+    "historyTitle": "Profile & recent form",
+    "recentMatchesTitle": "Last 5 matches played",
+    "matchesAnalyzed": "Matches analyzed",
+    "avgGoalsLabel": "Avg goals (GF / GA)",
+    "homeAwaySplit": "Home {{h}} · Away {{a}}",
+    "form5Label": "Form (last 5)",
+    "winShort": "W",
+    "drawShort": "D",
+    "lossShort": "L",
+    "lastMatch": "Last match"
   },
   "confidence": {
     "high": "Very high (≥ 80%)",

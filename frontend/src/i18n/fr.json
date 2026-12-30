@@ -28,7 +28,20 @@
     "noUpcoming": "Aucun match à venir trouvé en base pour cette équipe.",
     "homeTag": "Domicile",
     "awayTag": "Extérieur",
-    "viewAnalysis": "Analyse complète"
+    "viewAnalysis": "Analyse complète",
+    "upcomingBadge": "{{count}} à venir",
+    "historyBadge": "Historique",
+    "noUpcomingExplained": "Aucun match à venir n'est disponible gratuitement pour ce club pour le moment (intersaison ou calendrier absent des sources gratuites). Voici son bilan statistique réel basé sur ses matchs passés.",
+    "historyTitle": "Profil & forme récente",
+    "recentMatchesTitle": "5 derniers matchs joués",
+    "matchesAnalyzed": "Matchs analysés",
+    "avgGoalsLabel": "Buts moy. (marq. / enc.)",
+    "homeAwaySplit": "Dom. {{h}} · Ext. {{a}}",
+    "form5Label": "Forme (5 derniers)",
+    "winShort": "V",
+    "drawShort": "N",
+    "lossShort": "D",
+    "lastMatch": "Dernier match"
   },
   "confidence": {
     "high": "Très élevée (≥ 80 %)",
