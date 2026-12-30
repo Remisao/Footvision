@@ -401,5 +401,62 @@ def test_live_board_and_big_chance_alerts():
     assert ev_alerts[0]["label_fr"] == "Grosse occasion pour Marseille"
 
 
+def test_logo_sitemap_parser_and_matching():
+    from app.services.ingestion.logos import (
+        _thesportsdb_country_matches,
+        match_club_logo,
+        parse_football_logos_sitemap,
+    )
+
+    sample_xml = b"""<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
+  <url>
+    <loc>https://football-logos.cc/algeria/js-kabylie/</loc>
+    <image:image>
+      <image:loc>https://assets.football-logos.cc/logos/algeria/700x700/js-kabylie--white.abc.png</image:loc>
+      <image:title>JS Kabylie white Logo</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://assets.football-logos.cc/logos/algeria/700x700/js-kabylie.e0e98850.png</image:loc>
+      <image:title>JS Kabylie Logo</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://football-logos.cc/scotland/heart-of-midlothian/</loc>
+    <image:image>
+      <image:loc>https://assets.football-logos.cc/logos/scotland/700x700/hearts.1234.png</image:loc>
+      <image:title>Heart of Midlothian Logo</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://football-logos.cc/turkey/istanbul-basaksehir/</loc>
+    <image:image>
+      <image:loc>https://assets.football-logos.cc/logos/turkey/700x700/basaksehir.9999.png</image:loc>
+      <image:title>Istanbul Basaksehir Logo</image:title>
+    </image:image>
+  </url>
+</urlset>"""
+
+    club_map, page_map = parse_football_logos_sitemap(sample_xml)
+    assert "algeria/js-kabylie" in page_map
+    # Évite la variante --white et sélectionne le logo principal
+    assert match_club_logo("JS Kabylie", "JS Kabylie", "Algeria", [], club_map) == (
+        "https://assets.football-logos.cc/logos/algeria/700x700/js-kabylie.e0e98850.png"
+    )
+    # Correspondances d'abréviations football-data.co.uk
+    assert match_club_logo("Hearts", "Hearts", "Scotland", [], club_map) == (
+        "https://assets.football-logos.cc/logos/scotland/700x700/hearts.1234.png"
+    )
+    assert match_club_logo("Buyuksehyr", "Buyuksehyr", "Turkey", [], club_map) == (
+        "https://assets.football-logos.cc/logos/turkey/700x700/basaksehir.9999.png"
+    )
+    # Isolation par pays stricte : aucun mauvais logo cross-pays
+    assert match_club_logo("JS Kabylie", "JS Kabylie", "France", [], club_map) is None
+    assert _thesportsdb_country_matches("Ivory Coast", "Côte d'Ivoire") is True
+    assert _thesportsdb_country_matches("South Sudan", "Saudi Arabia") is False
+
+
+
 
 

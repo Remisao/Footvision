@@ -310,6 +310,21 @@ export function App() {
         )}
       </main>
 
+      <footer className="mx-auto max-w-6xl px-4 pb-6 pt-2 text-center text-[11px] text-muted sm:px-6">
+        Logos :{' '}
+        <a href="https://www.football-data.org" target="_blank" rel="noopener noreferrer" className="underline hover:text-ink">
+          football-data.org
+        </a>{' '}
+        ·{' '}
+        <a href="https://football-logos.cc" target="_blank" rel="noopener noreferrer" className="underline hover:text-ink">
+          football-logos.cc
+        </a>{' '}
+        ·{' '}
+        <a href="https://www.thesportsdb.com" target="_blank" rel="noopener noreferrer" className="underline hover:text-ink">
+          TheSportsDB
+        </a>
+      </footer>
+
       {/* Barre de navigation mobile fixe en bas */}
       <nav
         aria-label="Navigation mobile"
