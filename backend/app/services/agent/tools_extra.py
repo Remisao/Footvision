@@ -607,15 +607,30 @@ def run_simulate_league(db: Session, params: Dict[str, Any]) -> Tuple[Dict[str, 
     base_gd = np.array([r["gd"] for r in table], dtype=np.float64)
     elos = np.array([r["elo"] for r in table], dtype=np.float64)
 
+    now_dt = _utc_now()
     remaining = db.scalars(
         select(Match).where(
             Match.competition_id == comp.id,
-            Match.season == season,
             Match.status.in_(["SCHEDULED", "TIMED"]),
+            Match.kickoff_at >= now_dt,
             Match.home_team_id.in_(team_ids),
             Match.away_team_id.in_(team_ids),
         )
     ).all()
+
+    if not remaining:
+        return (
+            {
+                "ok": False,
+                "error": (
+                    f"Aucun match futur n'est encore synchronisé en base pour {comp.name} "
+                    f"(impossible de lancer une simulation Monte Carlo honnête)."
+                ),
+                "source": "Base Footvision",
+                "as_of": as_of,
+            },
+            [],
+        )
 
     pts = np.broadcast_to(base_pts, (n_sims, n_teams)).copy()
     gd = np.broadcast_to(base_gd, (n_sims, n_teams)).copy()
@@ -676,8 +691,8 @@ def run_simulate_league(db: Session, params: Dict[str, Any]) -> Tuple[Dict[str, 
         "results": sim_rows[:12],
         "relegation_watch": sorted(sim_rows, key=lambda x: x["relegation_prob"], reverse=True)[:5],
         "note": (
-            "Estimation statistique basée uniquement sur les ratings Elo et les matchs restants "
-            "synchronisés en base (ne tient pas compte des blessures ni du mercato)."
+            f"Estimation statistique basée sur les ratings Elo et les {len(remaining)} match(s) à venir "
+            f"synchronisés en base (ne couvre pas forcément toute la fin de saison ni les blessures/mercato)."
         ),
     }
     card = {
