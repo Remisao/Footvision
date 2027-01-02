@@ -1,4 +1,5 @@
 import type {
+  AgentStatusResponse,
   AppStatsResponse,
   DailyHistoryResponse,
   DailyPicksResponse,
@@ -13,6 +14,12 @@ import type {
 // Aucune clé API côté client : uniquement l'URL publique du backend FastAPI
 const RAW_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) || ''
 const API_BASE = RAW_BASE.replace(/\/$/, '') + '/api/v1'
+
+export interface AgentStreamCallbacks {
+  onEvent: (event: string, data: Record<string, unknown>) => void
+  onSlowServer?: () => void
+  signal?: AbortSignal
+}
 
 async function fetchJson<T>(path: string, onSlowServer?: () => void): Promise<T> {
   const timer = onSlowServer ? window.setTimeout(onSlowServer, 3500) : undefined
@@ -49,8 +56,89 @@ async function fetchJson<T>(path: string, onSlowServer?: () => void): Promise<T>
   }
 }
 
+export async function streamAgentChat(
+  body: {
+    message: string
+    lang: 'fr' | 'en'
+    history: Array<{ role: 'user' | 'assistant'; content: string }>
+    favorite_team?: string | null
+  },
+  callbacks: AgentStreamCallbacks,
+): Promise<void> {
+  const timer = callbacks.onSlowServer ? window.setTimeout(callbacks.onSlowServer, 3500) : undefined
+  try {
+    const res = await fetch(`${API_BASE}/agent/chat`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'text/event-stream',
+      },
+      body: JSON.stringify(body),
+      signal: callbacks.signal,
+    })
+
+    if (!res.ok) {
+      let detail = `HTTP ${res.status}`
+      try {
+        const errJson = (await res.json()) as { detail?: string }
+        if (errJson.detail) detail = errJson.detail
+      } catch {
+        // Ignore si corps non JSON
+      }
+      throw new Error(detail)
+    }
+
+    if (!res.body) {
+      throw new Error('SSE stream unavailable')
+    }
+
+    const reader = res.body.getReader()
+    const decoder = new TextDecoder('utf-8')
+    let buffer = ''
+
+    const flushBlock = (rawBlock: string) => {
+      const lines = rawBlock.split(/\r?\n/)
+      let eventName = 'message'
+      const dataLines: string[] = []
+      for (const line of lines) {
+        if (line.startsWith('event:')) {
+          eventName = line.slice(6).trim()
+        } else if (line.startsWith('data:')) {
+          dataLines.push(line.slice(5).trim())
+        }
+      }
+      if (!dataLines.length) return
+      try {
+        const parsed = JSON.parse(dataLines.join('\n')) as Record<string, unknown>
+        callbacks.onEvent(eventName, parsed)
+      } catch {
+        // Ignore les trames malformées
+      }
+    }
+
+    while (true) {
+      const { value, done } = await reader.read()
+      if (done) break
+      buffer += decoder.decode(value, { stream: true })
+      const parts = buffer.split(/\r?\n\r?\n/)
+      buffer = parts.pop() || ''
+      for (const block of parts) {
+        if (block.trim()) flushBlock(block)
+      }
+    }
+    if (buffer.trim()) {
+      flushBlock(buffer)
+    }
+  } finally {
+    if (timer !== undefined) {
+      window.clearTimeout(timer)
+    }
+  }
+}
+
 export const apiClient = {
   getHealth: (onSlow?: () => void) => fetchJson<HealthResponse>('/health', onSlow),
+  getAgentStatus: (onSlow?: () => void) => fetchJson<AgentStatusResponse>('/agent/status', onSlow),
   searchTeams: (q: string) =>
     fetchJson<TeamSummary[]>(`/teams/search?q=${encodeURIComponent(q)}&limit=10`),
   getUpcomingMatches: (teamId: number, onSlow?: () => void) =>

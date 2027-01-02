@@ -9,7 +9,7 @@ from sqlalchemy import func, select
 from app.config import get_settings
 from app.database import SessionLocal, init_db
 from app.models.db_models import Match, ModelRun
-from app.routers import daily_picks, health, matches, stats, teams
+from app.routers import agent, daily_picks, health, matches, stats, teams
 from app.services.ingestion.football_data_org import backfill_competition_logos
 from app.services.ingestion.seed_data import seed_demo_database
 from app.services.modeling.predictor import prediction_service
@@ -64,7 +64,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origin_list,
     allow_credentials=False,
-    allow_methods=["GET", "OPTIONS"],
+    allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["*"],
 )
 
@@ -74,6 +74,7 @@ app.include_router(teams.router, prefix=settings.api_prefix)
 app.include_router(matches.router, prefix=settings.api_prefix)
 app.include_router(daily_picks.router, prefix=settings.api_prefix)
 app.include_router(stats.router, prefix=settings.api_prefix)
+app.include_router(agent.router, prefix=settings.api_prefix)
 
 
 @app.get("/", include_in_schema=False)

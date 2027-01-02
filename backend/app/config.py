@@ -36,7 +36,14 @@ class Settings(BaseSettings):
     pitchapi_api_key: str = ""
     cache_ttl_live_sec: int = 60
     anthropic_api_key: str = ""
-    anthropic_model: str = "claude-3-5-haiku-latest"
+    anthropic_model: str = "claude-haiku-5-5"
+    # Configuration de l'agent IA conversationnel (routage modèle léger / avancé + garde-fous)
+    anthropic_agent_light_model: str = "claude-haiku-5-5"
+    anthropic_agent_strong_model: str = "claude-sonnet-5-6"
+    agent_max_tool_calls: int = 5
+    agent_rate_limit_per_min: int = 12
+    agent_max_message_chars: int = 1000
+    agent_tool_cache_ttl_sec: int = 60
 
     # Contraintes de sélection (plus de blocage rigide à 80 % : priorité aux probabilités maximales)
     enforce_confidence_threshold: bool = False

@@ -436,3 +436,99 @@ export interface FixturesBrowseResponse {
   today_matches: number
   countries: BrowseCountryGroup[]
 }
+
+export interface AgentStatusResponse {
+  enabled: boolean
+  mode: 'claude' | 'deterministic'
+  light_model: string
+  strong_model: string
+  tools: string[]
+  max_tool_calls: number
+  rate_limit_per_min: number
+  odds_api_configured: boolean
+  disclaimer_fr: string
+  disclaimer_en: string
+}
+
+export interface AgentFixtureRow {
+  match_id: number
+  kickoff_at: string
+  is_today: boolean
+  status: string
+  country: string
+  competition_code: string
+  competition_name: string
+  competition_logo_url?: string | null
+  home_team: string
+  home_team_logo_url?: string | null
+  away_team: string
+  away_team_logo_url?: string | null
+  home_goals: number | null
+  away_goals: number | null
+}
+
+export interface AgentFixturesCardData {
+  start_date: string
+  days: number
+  filter: string | null
+  total_count: number
+  source: string
+  as_of: string
+  matches: AgentFixtureRow[]
+}
+
+export interface AgentUpcomingCompact {
+  match_id: number
+  kickoff_at: string
+  competition_name: string
+  competition_logo_url?: string | null
+  home_team: string
+  home_team_logo_url?: string | null
+  away_team: string
+  away_team_logo_url?: string | null
+  is_home_for_search: boolean | null
+  best_bet_label_fr: string | null
+  best_bet_label_en: string | null
+  best_bet_prob: number | null
+}
+
+export interface AgentTeamFormCardData {
+  team: TeamSummary
+  team_profile: TeamProfileSummary | null
+  recent_matches: RecentMatchSummary[]
+  upcoming_matches: AgentUpcomingCompact[]
+  source: string
+  as_of: string
+}
+
+export interface AgentMatchPredictionCardData {
+  source: string
+  as_of: string
+  match: MatchAnalysis
+}
+
+export type AgentCard =
+  | { card_type: 'fixtures_list'; data: AgentFixturesCardData }
+  | { card_type: 'team_form'; data: AgentTeamFormCardData }
+  | { card_type: 'match_prediction'; data: AgentMatchPredictionCardData }
+
+export interface AgentToolTrace {
+  tool: string
+  ok?: boolean
+  source?: string
+  as_of?: string
+}
+
+export interface AgentChatMessage {
+  id: string
+  role: 'user' | 'assistant'
+  content: string
+  createdAt: string
+  mode?: 'claude' | 'deterministic'
+  model?: string
+  tools?: AgentToolTrace[]
+  cards?: AgentCard[]
+  notice?: string
+  isStreaming?: boolean
+}
+

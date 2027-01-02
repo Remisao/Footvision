@@ -23,6 +23,18 @@ services:
         value: 'h2h,totals'
       - key: PITCHAPI_API_KEY
         sync: false # Optionnel : stats avancées & live (Pro) via pitchapi.dev
+      - key: ANTHROPIC_API_KEY
+        sync: false # Optionnel : active Claude pour l'Assistant (jamais commité dans Git !)
+      - key: ANTHROPIC_MODEL
+        value: 'claude-haiku-5-5'
+      - key: ANTHROPIC_AGENT_LIGHT_MODEL
+        value: 'claude-haiku-5-5'
+      - key: ANTHROPIC_AGENT_STRONG_MODEL
+        value: 'claude-sonnet-5-6'
+      - key: AGENT_MAX_TOOL_CALLS
+        value: '5'
+      - key: AGENT_RATE_LIMIT_PER_MIN
+        value: '12'
       - key: CORS_ORIGINS
         sync: false # ex: https://votre-app.pages.dev
       - key: CONFIDENCE_THRESHOLD
