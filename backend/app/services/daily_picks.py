@@ -112,92 +112,28 @@ def _compute_combo_tally(picks: List[dict]) -> Dict[str, object]:
     }
 
 
-def _build_main_combo_with_range(
-    candidates: List[dict],
-    min_odds: float,
+def _log_efficiency(opt: dict) -> float:
+    """Efficacité mathématique ln(cote) / -ln(p) : maximise la proba réelle pour une cote cible."""
+    odd = float(opt.get("odds") or 1.0)
+    prob = min(0.999, max(0.001, float(opt.get("calibrated_probability") or 0.001)))
+    if odd <= 1.01:
+        return 0.0
+    return log(odd) / max(0.001, -log(prob))
+
+
+def _assemble_combo_dict(
+    selected: List[dict],
+    current_odds: float,
+    target_min: Optional[float],
     max_odds: Optional[float],
-    max_picks: int,
-    swap_min_prob: float = 0.65,
-    label: str = "main",
-    floor_tiers: Optional[Tuple[float, ...]] = None,
-) -> Optional[dict]:
-    """Construit un combiné de max 20 matchs en maximisant les probabilités calibrées."""
-    if not candidates:
-        return None
-
-    effective_max = max_odds if max_odds is not None else 100000.0
-    selected: List[dict] = []
-    current_odds = 1.0
-    for item in candidates:
-        odd = float(item["pick"]["odds"] or 1.05)
-        if len(selected) < max_picks and current_odds * odd <= effective_max:
-            selected.append({
-                "match": item,
-                "pick": item["pick"],
-            })
-            current_odds *= odd
-
-    if not selected:
-        return None
-
-    if floor_tiers is not None:
-        tiers = list(floor_tiers)
-    else:
-        tiers = []
-        for t_floor in (0.80, 0.72, swap_min_prob):
-            if t_floor >= swap_min_prob and t_floor not in tiers:
-                tiers.append(t_floor)
-        if swap_min_prob not in tiers:
-            tiers.append(swap_min_prob)
-
-    for floor in tiers:
-        guard = 0
-        while current_odds < min_odds and guard < 120:
-            guard += 1
-            best_swap = None
-            best_cost = float("inf")
-
-            for idx, slot in enumerate(selected):
-                cur_pick = slot["pick"]
-                cur_odd = float(cur_pick["odds"] or 1.05)
-                cur_prob = float(cur_pick["calibrated_probability"])
-
-                for alt in slot["match"]["eligible_options"]:
-                    alt_odd = float(alt["odds"] or 1.05)
-                    alt_prob = float(alt["calibrated_probability"])
-                    if alt_prob < floor:
-                        continue
-                    if alt_odd <= cur_odd + 0.009:
-                        continue
-                    new_total = (current_odds / cur_odd) * alt_odd
-                    if new_total > effective_max:
-                        continue
-                    eff_gain_ratio = (
-                        min(new_total, min_odds * 1.35) / current_odds
-                        if max_odds is None and new_total > min_odds
-                        else alt_odd / cur_odd
-                    )
-                    if eff_gain_ratio <= 1.0:
-                        continue
-                    gain = log(eff_gain_ratio)
-                    prob_drop = max(0.0, cur_prob - alt_prob)
-                    cost = prob_drop / gain
-                    if cost < best_cost:
-                        best_cost = cost
-                        best_swap = (idx, alt, new_total)
-
-            if best_swap is None:
-                break
-            swap_idx, swap_alt, new_total = best_swap
-            selected[swap_idx]["pick"] = swap_alt
-            current_odds = new_total
-        if current_odds >= min_odds:
-            break
-
-    selected.sort(key=lambda s: float(s["pick"]["calibrated_probability"]), reverse=True)
-
+    label: str,
+) -> dict:
+    """Met en forme un combiné sélectionné avec explications alignées et notation ✓/✗."""
+    selected_sorted = sorted(
+        selected, key=lambda s: float(s["pick"]["calibrated_probability"]), reverse=True
+    )
     picks_out = []
-    for slot in selected:
+    for slot in selected_sorted:
         item = slot["match"]
         chosen = slot["pick"]
         expl_fr, expl_en = _align_explanation(item["base_expl_fr"], item["base_expl_en"], chosen)
@@ -228,18 +164,145 @@ def _build_main_combo_with_range(
     real_prob = float(prod(p["pick"]["calibrated_probability"] for p in picks_out))
     includes_est = any(bool(p["pick"]["odds_is_estimated"]) for p in picks_out)
     tally = _compute_combo_tally(picks_out)
+    min_met = True if target_min is None else round(current_odds, 2) >= target_min
     return {
         "label": label,
         "picks_count": len(picks_out),
         "combined_odds": round(current_odds, 2),
         "odds_includes_estimates": includes_est,
         "real_combined_probability": round(real_prob, 6),
-        "min_odds": min_odds,
+        "min_odds": target_min,
         "max_odds": max_odds,
-        "min_odds_met": round(current_odds, 2) >= min_odds,
+        "min_odds_met": min_met,
         **tally,
         "picks": picks_out,
     }
+
+
+def _pick_greedy_portfolio(
+    pairs: List[Tuple[dict, dict]],
+    target_min: float,
+    max_odds: Optional[float],
+) -> Tuple[List[dict], float]:
+    """Ajoute des matchs un par un sans limite fixe de nombre, s'arrête dès l'entrée dans l'intervalle."""
+    effective_max = max_odds if max_odds is not None else 100000.0
+    selected: List[dict] = []
+    current_odds = 1.0
+    overshoot_limit = target_min * 2.0 if max_odds is None else effective_max
+
+    for item, opt in pairs:
+        if current_odds >= target_min:
+            break
+        odd = float(opt["odds"] or 1.05)
+        new_total = current_odds * odd
+        if new_total > overshoot_limit and selected:
+            continue
+        if max_odds is not None and new_total > effective_max:
+            continue
+        selected.append({"match": item, "pick": opt})
+        current_odds = new_total
+
+    # Si 100+ n'est pas encore atteint à cause de la limite anti-overshoot, complète sans saut excessif
+    if max_odds is None and current_odds < target_min:
+        used_ids = {s["match"]["match_id"] for s in selected}
+        for item, opt in pairs:
+            if item["match_id"] in used_ids or current_odds >= target_min:
+                continue
+            odd = float(opt["odds"] or 1.05)
+            selected.append({"match": item, "pick": opt})
+            used_ids.add(item["match_id"])
+            current_odds *= odd
+
+    return selected, current_odds
+
+
+def _build_smart_combo_for_range(
+    candidates: List[dict],
+    target_min: float,
+    max_odds: Optional[float],
+    label: str,
+    floor_tiers: Tuple[float, ...],
+) -> Optional[dict]:
+    """Optimiseur libre : choisit les matchs et le nombre de sélections maximisant la proba réelle.
+
+    Aucun plafond de 20 matchs ni obligation de cote minimale : si la journée manque de matchs
+    solides pour atteindre l'intervalle cible, retourne la meilleure sélection naturelle sans forcer
+    de paris trop risqués.
+    """
+    if not candidates:
+        return None
+
+    best_overall: Optional[Tuple[bool, float, float, List[dict], float]] = None
+
+    for floor in floor_tiers:
+        # 1) Portefeuille efficacité logarithmique ln(cote)/-ln(p)
+        eff_pairs: List[Tuple[dict, dict]] = []
+        prob_pairs: List[Tuple[dict, dict]] = []
+        for item in candidates:
+            valid = [
+                o for o in item["eligible_options"]
+                if float(o.get("odds") or 0.0) >= 1.05 and float(o.get("calibrated_probability") or 0.0) >= floor
+            ]
+            if not valid:
+                continue
+            best_eff_opt = max(
+                valid,
+                key=lambda o: (_log_efficiency(o), float(o["calibrated_probability"])),
+            )
+            eff_pairs.append((item, best_eff_opt))
+
+            non_triv = [o for o in valid if float(o.get("odds") or 0.0) >= 1.08]
+            pool_p = non_triv if non_triv else valid
+            best_prob_opt = max(
+                pool_p,
+                key=lambda o: (float(o["calibrated_probability"]), _log_efficiency(o)),
+            )
+            prob_pairs.append((item, best_prob_opt))
+
+        if not eff_pairs and not prob_pairs:
+            continue
+
+        eff_pairs.sort(key=lambda pair: (_log_efficiency(pair[1]), float(pair[1]["calibrated_probability"])), reverse=True)
+        prob_pairs.sort(key=lambda pair: (float(pair[1]["calibrated_probability"]), _log_efficiency(pair[1])), reverse=True)
+
+        tier_candidates = [
+            _pick_greedy_portfolio(eff_pairs, target_min, max_odds),
+            _pick_greedy_portfolio(prob_pairs, target_min, max_odds),
+        ]
+
+        tier_best: Optional[Tuple[bool, float, float, List[dict], float]] = None
+        for sel, c_odds in tier_candidates:
+            if not sel:
+                continue
+            real_p = float(prod(float(s["pick"]["calibrated_probability"]) for s in sel))
+            in_range = (c_odds >= target_min) and (max_odds is None or c_odds <= max_odds)
+            score_key = (in_range, real_p, c_odds)
+            if tier_best is None or score_key > tier_best[:3]:
+                tier_best = (in_range, real_p, c_odds, sel, c_odds)
+
+        if tier_best is None:
+            continue
+
+        # Dès qu'un palier de qualité propre atteint l'intervalle, on s'arrête pour ne pas dégrader la fiabilité
+        if tier_best[0]:
+            return _assemble_combo_dict(tier_best[3], tier_best[4], target_min, max_odds, label)
+
+        if best_overall is None or (tier_best[2], tier_best[1]) > (best_overall[2], best_overall[1]):
+            best_overall = tier_best
+
+    if best_overall is not None:
+        return _assemble_combo_dict(best_overall[3], best_overall[4], target_min, max_odds, label)
+
+    # Repli ultime : si aucun match ne franchit même le plus bas palier, garde les meilleures options naturelles
+    fallback_pairs = [
+        (item, item["pick"]) for item in candidates if float(item["pick"].get("odds") or 0.0) >= 1.05
+    ]
+    if not fallback_pairs:
+        return None
+    sel, c_odds = _pick_greedy_portfolio(fallback_pairs, target_min, max_odds)
+    if not sel:
+        return None
+    return _assemble_combo_dict(sel, c_odds, target_min, max_odds, label)
 
 
 def _build_safe_combo(candidates: List[dict], max_odds: float, max_legs: int) -> Optional[dict]:
@@ -455,6 +518,7 @@ def _load_snapshot_response(db: Session, target_date_str: str) -> Optional[dict]
         "min_combined_odds": settings.min_combined_odds,
         "max_combined_odds": settings.max_combined_odds,
         "max_daily_picks": settings.max_daily_picks,
+        "selection_strategy": "smart_ai_log_optimizer",
         "status": "picks_found",
         "message_fr": f"Archive figée avant match pour le {target_date_str} ({first.analyzed_matches_count} matchs analysés).",
         "message_en": f"Pre-match frozen archive for {target_date_str} ({first.analyzed_matches_count} matches analyzed).",
@@ -530,7 +594,7 @@ def list_daily_picks_history(db: Session, limit: int = 365) -> dict:
 
 
 def generate_daily_picks(db: Session, target_date_str: Optional[str] = None) -> dict:
-    """Charge l'archive figée si elle existe, sinon calcule (et fige si date <= aujourd'hui UTC)."""
+    """Charge l'archive figée si elle existe, sinon optimise librement les 4 intervalles (sans plafond de matchs)."""
     settings = get_settings()
     now_utc = datetime.now(timezone.utc)
     today_str = now_utc.strftime("%Y-%m-%d")
@@ -562,8 +626,6 @@ def generate_daily_picks(db: Session, target_date_str: Optional[str] = None) -> 
 
     data_mode = "demo" if (matches and all(m.is_demo for m in matches)) else ("live" if matches else "empty")
     threshold = settings.confidence_threshold if settings.enforce_confidence_threshold else 0.0
-    swap_min_prob = settings.combo_swap_min_prob
-    min_odds = settings.min_combined_odds
     max_odds = settings.max_combined_odds
     max_picks = settings.max_daily_picks
 
@@ -595,17 +657,19 @@ def generate_daily_picks(db: Session, target_date_str: Optional[str] = None) -> 
         })
 
     candidates.sort(key=lambda x: x["pick"]["calibrated_probability"], reverse=True)
-    top_candidates = candidates[:max_picks]
+    # Plus de plafond rigide à 20 matchs : l'optimiseur analyse tous les matchs du jour
+    pool = candidates[:max_picks] if max_picks is not None else candidates
 
-    if not top_candidates:
+    if not pool:
         return {
             "date": target_date_str,
             "analyzed_matches_count": len(matches),
             "reliable_matches_count": 0,
             "confidence_threshold": threshold,
-            "min_combined_odds": min_odds,
+            "min_combined_odds": None,
             "max_combined_odds": max_odds,
             "max_daily_picks": max_picks,
+            "selection_strategy": "smart_ai_log_optimizer",
             "status": "no_reliable_picks",
             "message_fr": f"Aucun match programmé pour le {target_date_str} dans les championnats suivis.",
             "message_en": f"No matches scheduled on {target_date_str} across tracked leagues.",
@@ -619,71 +683,56 @@ def generate_daily_picks(db: Session, target_date_str: Optional[str] = None) -> 
             "data_mode": data_mode,
         }
 
-    main_combo = _build_main_combo_with_range(
-        top_candidates,
-        min_odds=min_odds,
+    main_combo = _build_smart_combo_for_range(
+        pool,
+        target_min=5.0,
         max_odds=max_odds,
-        max_picks=max_picks,
-        swap_min_prob=swap_min_prob,
         label="main",
+        floor_tiers=(0.72, 0.65, 0.58, 0.50),
     )
-    combo_15_25 = _build_main_combo_with_range(
-        top_candidates,
-        min_odds=15.0,
+    combo_15_25 = _build_smart_combo_for_range(
+        pool,
+        target_min=15.0,
         max_odds=25.0,
-        max_picks=max_picks,
         label="range_15_25",
-        floor_tiers=(0.80, 0.72, 0.65, 0.55),
+        floor_tiers=(0.65, 0.58, 0.50, 0.42),
     )
-    combo_25_35 = _build_main_combo_with_range(
-        top_candidates,
-        min_odds=25.0,
+    combo_25_35 = _build_smart_combo_for_range(
+        pool,
+        target_min=25.0,
         max_odds=35.0,
-        max_picks=max_picks,
         label="range_25_35",
-        floor_tiers=(0.80, 0.72, 0.65, 0.55, 0.45),
+        floor_tiers=(0.58, 0.50, 0.45, 0.38),
     )
-    combo_100_plus = _build_main_combo_with_range(
-        top_candidates,
-        min_odds=100.0,
+    combo_100_plus = _build_smart_combo_for_range(
+        pool,
+        target_min=100.0,
         max_odds=None,
-        max_picks=max_picks,
         label="high_100_plus",
-        floor_tiers=(0.80, 0.72, 0.65, 0.55, 0.45, 0.35),
+        floor_tiers=(0.50, 0.42, 0.35, 0.28),
     )
-    safe_combo = _build_safe_combo(top_candidates, max_odds=max_odds, max_legs=settings.safe_combo_max)
+    safe_combo = _build_safe_combo(pool, max_odds=max_odds, max_legs=settings.safe_combo_max)
 
-    if main_combo and not main_combo["min_odds_met"]:
-        msg_fr = (
-            f"{len(top_candidates)} match(s) sélectionné(s) par ordre de probabilité décroissante sur {len(matches)} analysé(s). "
-            f"La cote minimale de {min_odds:.2f} n'est pas atteignable tout en gardant des options à haute fiabilité "
-            f"(maximum obtenu : {main_combo['combined_odds']:.2f})."
-        )
-        msg_en = (
-            f"{len(top_candidates)} match(es) ranked by highest probability out of {len(matches)} analyzed. "
-            f"Minimum odds of {min_odds:.2f} cannot be reached while keeping high-probability options "
-            f"(max achieved: {main_combo['combined_odds']:.2f})."
-        )
-    else:
-        msg_fr = (
-            f"{len(top_candidates)} match(s) classé(s) du plus probable au moins probable sur {len(matches)} analysé(s). "
-            f"Quatre paliers de cote proposés : 5–15, 15–25, 25–35 et 100+ (max {max_picks} matchs). "
-            f"Rappel : la probabilité réelle d'un combiné chute fortement dès que la cote augmente."
-        )
-        msg_en = (
-            f"{len(top_candidates)} match(es) ranked from highest to lowest probability out of {len(matches)} analyzed. "
-            f"Four odds tiers provided: 5–15, 15–25, 25–35, and 100+ (max {max_picks} legs). "
-            f"Reminder: combined probability drops sharply as target odds increase."
-        )
+    msg_fr = (
+        f"Sélection libre sur {len(matches)} match(s) analysé(s) : l'algorithme choisit lui-même "
+        f"le nombre de matchs et les marchés offrant la meilleure probabilité réelle dans chaque intervalle "
+        f"(5–15, 15–25, 25–35 et 100+), sans plafond fixe ni cote minimale forcée."
+    )
+    msg_en = (
+        f"Free selection across {len(matches)} analyzed match(es): the optimizer chooses the legs "
+        f"and markets with the highest real combined probability for each odds interval "
+        f"(5–15, 15–25, 25–35, and 100+), with no fixed match cap or forced minimum odds."
+    )
 
     result = {
         "date": target_date_str,
         "analyzed_matches_count": len(matches),
-        "reliable_matches_count": len(top_candidates),
+        "reliable_matches_count": main_combo["picks_count"] if main_combo else len(pool),
         "confidence_threshold": threshold,
-        "min_combined_odds": min_odds,
+        "min_combined_odds": None,
         "max_combined_odds": max_odds,
         "max_daily_picks": max_picks,
+        "selection_strategy": "smart_ai_log_optimizer",
         "status": "picks_found",
         "message_fr": msg_fr,
         "message_en": msg_en,

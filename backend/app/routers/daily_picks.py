@@ -1,4 +1,4 @@
-"""Endpoint du Pari du jour (probabilités maximales, cote cible 5–15, max 20 matchs)."""
+"""Endpoint du Pari du jour (optimiseur libre sur les intervalles 5–15, 15–25, 25–35 et 100+)."""
 
 from typing import Optional
 
@@ -20,7 +20,7 @@ def get_daily_picks_history(
     return DailyHistoryResponse(**list_daily_picks_history(db, limit=limit))
 
 
-@router.get("", response_model=DailyPicksResponse, summary="Sélection du jour (archivée, notée ✓/✗ après match)")
+@router.get("", response_model=DailyPicksResponse, summary="Sélection libre du jour (archivée, notée ✓/✗ après match)")
 def get_daily_picks(
     date: Optional[str] = Query(
         default=None,

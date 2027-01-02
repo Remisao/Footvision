@@ -45,12 +45,12 @@ class Settings(BaseSettings):
     agent_max_message_chars: int = 1000
     agent_tool_cache_ttl_sec: int = 60
 
-    # Contraintes de sélection (plus de blocage rigide à 80 % : priorité aux probabilités maximales)
+    # Contraintes de sélection (pas de blocage à 80 %, ni de plafond fixe de matchs, ni de cote min imposée)
     enforce_confidence_threshold: bool = False
     confidence_threshold: float = 0.0
-    combo_swap_min_prob: float = 0.65
-    max_daily_picks: int = 20
-    min_combined_odds: float = 5.0
+    combo_swap_min_prob: float = 0.58
+    max_daily_picks: int | None = None
+    min_combined_odds: float | None = None
     max_combined_odds: float = 15.0
     safe_combo_min: int = 2
     safe_combo_max: int = 4

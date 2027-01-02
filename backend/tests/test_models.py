@@ -85,15 +85,15 @@ def test_api_end_to_end():
         detail = client.get(f"/api/v1/matches/{mid}/analysis")
         assert detail.status_code == 200
 
-        # 6. Pari du jour (contrainte max 20 matchs, cote totale <= 15, tri fiabilité décroissante)
+        # 6. Pari du jour (sans plafond fixe de matchs ni cote min forcée, intervalle 5–15 gardé)
         daily = client.get("/api/v1/daily-picks")
         assert daily.status_code == 200
         d_data = daily.json()
-        assert d_data["min_combined_odds"] == 5.0
+        assert d_data["min_combined_odds"] is None
         assert d_data["max_combined_odds"] == 15.0
-        assert d_data["max_daily_picks"] == 20
+        assert d_data["max_daily_picks"] is None
+        assert d_data["selection_strategy"] == "smart_ai_log_optimizer"
         if d_data["main_combo"] is not None:
-            assert d_data["main_combo"]["picks_count"] <= 20
             assert d_data["main_combo"]["combined_odds"] <= 15.0
         if d_data["safe_combo"] is not None:
             safe_probs = [p["pick"]["calibrated_probability"] for p in d_data["safe_combo"]["picks"]]
@@ -111,7 +111,7 @@ def test_api_end_to_end():
 
 def test_daily_combo_upgrades_toward_min_odds():
     from datetime import datetime, timezone
-    from app.services.daily_picks import _build_main_combo_with_range
+    from app.services.daily_picks import _build_smart_combo_for_range
 
     def make_candidate(mid: int):
         low_opt = {
@@ -135,21 +135,33 @@ def test_daily_combo_upgrades_toward_min_odds():
             "is_demo": True,
         }
 
-    # 12 matchs avec option de repli 1.24 (>= 80 %) -> doit atteindre la zone [5.0 ; 15.0]
-    combo = _build_main_combo_with_range([make_candidate(i) for i in range(12)], min_odds=5.0, max_odds=15.0, max_picks=20)
+    # 12 matchs avec option 1.24 (>= 80 %) -> atteint la zone [5.0 ; 15.0] sans forcer 12 matchs
+    combo = _build_smart_combo_for_range(
+        [make_candidate(i) for i in range(12)],
+        target_min=5.0,
+        max_odds=15.0,
+        label="main",
+        floor_tiers=(0.80, 0.72, 0.65, 0.58),
+    )
     assert combo is not None
     assert combo["min_odds_met"] is True
     assert 5.0 <= combo["combined_odds"] <= 15.0
-    assert combo["picks_count"] <= 20
+    assert combo["picks_count"] < 12
     assert all(p["pick"]["calibrated_probability"] >= 0.80 for p in combo["picks"])
 
-    # Seulement 2 matchs -> impossible d'atteindre 5.0 honnêtement -> min_odds_met=False
-    small = _build_main_combo_with_range([make_candidate(i) for i in range(2)], min_odds=5.0, max_odds=15.0, max_picks=20)
+    # Seulement 2 matchs -> impossible d'atteindre 5.0 -> sélection naturelle gardée
+    small = _build_smart_combo_for_range(
+        [make_candidate(i) for i in range(2)],
+        target_min=5.0,
+        max_odds=15.0,
+        label="main",
+        floor_tiers=(0.80, 0.72, 0.65, 0.58),
+    )
     assert small is not None
     assert small["min_odds_met"] is False
     assert small["combined_odds"] < 5.0
 
-    # Tests des nouveaux paliers : 15-25, 25-35 et 100+
+    # Tests des intervalles : 15-25, 25-35 et 100+
     def make_rich_candidate(mid: int):
         opts = [
             {
@@ -180,15 +192,15 @@ def test_daily_combo_upgrades_toward_min_odds():
         }
 
     rich = [make_rich_candidate(i) for i in range(14)]
-    c15_25 = _build_main_combo_with_range(rich, min_odds=15.0, max_odds=25.0, max_picks=20, label="range_15_25", floor_tiers=(0.80, 0.72, 0.65, 0.55))
+    c15_25 = _build_smart_combo_for_range(rich, target_min=15.0, max_odds=25.0, label="range_15_25", floor_tiers=(0.65, 0.58, 0.50))
     assert c15_25 is not None and c15_25["min_odds_met"] is True
     assert 15.0 <= c15_25["combined_odds"] <= 25.0
 
-    c25_35 = _build_main_combo_with_range(rich, min_odds=25.0, max_odds=35.0, max_picks=20, label="range_25_35", floor_tiers=(0.80, 0.72, 0.65, 0.55, 0.45))
+    c25_35 = _build_smart_combo_for_range(rich, target_min=25.0, max_odds=35.0, label="range_25_35", floor_tiers=(0.58, 0.50, 0.45))
     assert c25_35 is not None and c25_35["min_odds_met"] is True
     assert 25.0 <= c25_35["combined_odds"] <= 35.0
 
-    c100 = _build_main_combo_with_range(rich, min_odds=100.0, max_odds=None, max_picks=20, label="high_100_plus", floor_tiers=(0.80, 0.72, 0.65, 0.55, 0.45, 0.35))
+    c100 = _build_smart_combo_for_range(rich, target_min=100.0, max_odds=None, label="high_100_plus", floor_tiers=(0.50, 0.42, 0.35))
     assert c100 is not None and c100["min_odds_met"] is True
     assert c100["combined_odds"] >= 100.0
     assert c100["real_combined_probability"] > 0.0
@@ -700,6 +712,75 @@ def test_daily_picks_archive_and_grading():
             db.delete(comp_row)
         db.commit()
         db.close()
+
+
+def test_smart_daily_picks_free_length_and_no_forced_min():
+    from datetime import datetime, timezone
+    from app.services.daily_picks import _build_smart_combo_for_range
+
+    def _cand(mid: int, opts: list):
+        ko = datetime(2027, 1, 5, 19, 0, tzinfo=timezone.utc)
+        return {
+            "match_id": mid,
+            "match_obj": None,
+            "kickoff_at": ko,
+            "competition_code": "PL",
+            "competition_name": "Premier League",
+            "competition_logo_url": None,
+            "home_team": f"H{mid}",
+            "home_team_logo_url": None,
+            "away_team": f"A{mid}",
+            "away_team_logo_url": None,
+            "pick": opts[0],
+            "eligible_options": opts,
+            "expected_home_goals": 1.6,
+            "expected_away_goals": 1.0,
+            "base_expl_fr": "Test FR.",
+            "base_expl_en": "Test EN.",
+            "is_demo": True,
+        }
+
+    def _opt(sel: str, prob: float, odd: float):
+        return {
+            "market": "1x2",
+            "selection": sel,
+            "label_fr": sel,
+            "label_en": sel,
+            "raw_probability": prob,
+            "calibrated_probability": prob,
+            "odds": odd,
+            "odds_is_estimated": True,
+            "odds_bookmaker": None,
+            "confidence_tier": "moderate",
+            "is_recommended": True,
+        }
+
+    # 1) 12 matchs solides : l'optimiseur choisit librement ~4-6 matchs efficaces dans [5, 15], pas 12 ni 20
+    pool_12 = [
+        _cand(i, [_opt("1X", 0.90, 1.05), _opt("H", 0.72, 1.45)])
+        for i in range(1, 13)
+    ]
+    c_main = _build_smart_combo_for_range(pool_12, target_min=5.0, max_odds=15.0, label="main", floor_tiers=(0.72, 0.65, 0.58))
+    assert c_main is not None
+    assert 5.0 <= c_main["combined_odds"] <= 15.0
+    assert c_main["picks_count"] == 5  # 1.45^5 = 6.41 (> 5.0) — beaucoup plus optimal que 12 matchs
+    assert c_main["real_combined_probability"] > 0.19
+
+    # 2) Plus de plafond à 20 matchs : 30 matchs avec cote 1.20 permettent d'atteindre 100+ (1.20^26 ≈ 114.5)
+    pool_30 = [_cand(i, [_opt("H", 0.78, 1.20)]) for i in range(1, 31)]
+    c_100 = _build_smart_combo_for_range(pool_30, target_min=100.0, max_odds=None, label="high_100_plus", floor_tiers=(0.50, 0.42))
+    assert c_100 is not None
+    assert c_100["picks_count"] > 20
+    assert c_100["combined_odds"] >= 100.0
+
+    # 3) Petite journée (2 matchs) : ne crashe pas et n'oblige pas à atteindre 5.0
+    pool_2 = [_cand(1, [_opt("H", 0.75, 1.40)]), _cand(2, [_opt("H", 0.70, 1.50)])]
+    c_small = _build_smart_combo_for_range(pool_2, target_min=5.0, max_odds=15.0, label="main", floor_tiers=(0.72, 0.65))
+    assert c_small is not None
+    assert c_small["picks_count"] == 2
+    assert c_small["combined_odds"] == 2.10
+    assert c_small["min_odds_met"] is False
+
 
 
 

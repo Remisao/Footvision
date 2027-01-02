@@ -225,9 +225,10 @@ class DailyPicksResponse(BaseModel):
     analyzed_matches_count: int
     reliable_matches_count: int
     confidence_threshold: float
-    min_combined_odds: float = 5.0
+    min_combined_odds: Optional[float] = None
     max_combined_odds: float = 15.0
-    max_daily_picks: int = 20
+    max_daily_picks: Optional[int] = None
+    selection_strategy: str = "smart_ai_log_optimizer"
     status: str  # "picks_found" ou "no_reliable_picks"
     message_fr: str
     message_en: str

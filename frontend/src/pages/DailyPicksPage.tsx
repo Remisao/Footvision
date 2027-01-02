@@ -136,12 +136,14 @@ export function DailyPicksPage({
     if (mode === 'safe') return `max ${(activeCombo.max_odds ?? data.max_combined_odds).toFixed(2)}`
     const minV =
       activeCombo.min_odds ??
-      (mode === '15_25' ? 15 : mode === '25_35' ? 25 : mode === '100_plus' ? 100 : data.min_combined_odds ?? 5)
+      (mode === '15_25' ? 15 : mode === '25_35' ? 25 : mode === '100_plus' ? 100 : 5)
     if (mode === '100_plus' || activeCombo.max_odds === null) {
-      return `min ${minV.toFixed(2)}+`
+      return isEn ? `target ${minV.toFixed(2)}+ · free legs` : `cible ${minV.toFixed(2)}+ · nb libre`
     }
     const maxV = activeCombo.max_odds ?? (mode === '15_25' ? 25 : mode === '25_35' ? 35 : data.max_combined_odds)
-    return `min ${minV.toFixed(2)} – max ${maxV.toFixed(2)}`
+    return isEn
+      ? `target ${minV.toFixed(0)}–${maxV.toFixed(0)} · free legs`
+      : `intervalle ${minV.toFixed(0)}–${maxV.toFixed(0)} · nb libre`
   })()
 
   const modeTabs: Array<{ id: ComboMode; label: string; count: number; safe?: boolean }> = [

@@ -217,9 +217,10 @@ export interface DailyPicksResponse {
   analyzed_matches_count: number
   reliable_matches_count: number
   confidence_threshold: number
-  min_combined_odds?: number
+  min_combined_odds?: number | null
   max_combined_odds: number
-  max_daily_picks?: number
+  max_daily_picks?: number | null
+  selection_strategy?: string
   status: 'picks_found' | 'no_reliable_picks'
   message_fr: string
   message_en: string
