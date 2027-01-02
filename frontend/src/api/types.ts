@@ -508,10 +508,145 @@ export interface AgentMatchPredictionCardData {
   match: MatchAnalysis
 }
 
+export interface AgentLiveScoresCardData {
+  date: string
+  feed_mode: string
+  scores_may_be_delayed: boolean
+  live_count: number
+  finished_count: number
+  upcoming_count: number
+  source: string
+  as_of: string
+  matches: Array<{
+    local_match_id: number | null
+    kickoff_at: string
+    status: string
+    minute: number | null
+    competition_name: string
+    competition_logo_url?: string | null
+    home_team: string
+    home_team_logo_url?: string | null
+    away_team: string
+    away_team_logo_url?: string | null
+    home_goals: number | null
+    away_goals: number | null
+    big_chance_alerts?: Array<{ team_name: string; label_fr: string; label_en: string; minute: number | null }>
+  }>
+}
+
+export interface AgentDailyPicksCardData {
+  date: string
+  tier: string
+  is_snapshot: boolean
+  odds_api_configured: boolean
+  picks_count: number
+  removed_unavailable_count: number
+  combined_odds: number
+  real_combined_probability: number
+  source: string
+  as_of: string
+  picks: Array<{
+    match_id: number
+    kickoff_at: string
+    competition_name: string
+    competition_logo_url?: string | null
+    home_team: string
+    home_team_logo_url?: string | null
+    away_team: string
+    away_team_logo_url?: string | null
+    label_fr: string
+    label_en: string
+    calibrated_probability: number
+    odds: number | null
+    odds_bookmaker?: string | null
+    odds_is_estimated: boolean
+    outcome_status?: string
+    actual_score?: string | null
+  }>
+}
+
+export interface AgentStandingsCardData {
+  competition_code: string
+  competition_name: string
+  competition_logo_url?: string | null
+  season: string
+  source: string
+  as_of: string
+  table: Array<{
+    position: number
+    team_name: string
+    logo_url?: string | null
+    played: number
+    won: number
+    draw: number
+    lost: number
+    gd: number
+    points: number
+  }>
+}
+
+export interface AgentSimulationCardData {
+  competition_name: string
+  competition_logo_url?: string | null
+  season: string
+  simulations: number
+  remaining_matches_simulated: number
+  source: string
+  as_of: string
+  results: Array<{
+    team_name: string
+    logo_url?: string | null
+    current_points: number
+    avg_final_points: number
+    title_prob: number
+    top4_prob: number
+    relegation_prob: number
+  }>
+}
+
+export interface AgentPlayerStatsCardData {
+  competition_code: string
+  competition_name: string
+  source: string
+  as_of: string
+  limitation: string
+  players: Array<{
+    player_name: string
+    team_name: string
+    team_logo_url?: string | null
+    competition_name: string
+    played_matches: number
+    goals: number
+    assists: number | null
+    penalties: number | null
+    goals_per_match: number
+  }>
+}
+
+export interface AgentNewsListCardData {
+  source: string
+  as_of: string
+  query: string | null
+  items: Array<{
+    source: string
+    title: string
+    summary: string
+    link: string
+    published_at: string
+    tag: 'Officiel' | 'Rumeur' | string
+  }>
+}
+
 export type AgentCard =
   | { card_type: 'fixtures_list'; data: AgentFixturesCardData }
   | { card_type: 'team_form'; data: AgentTeamFormCardData }
   | { card_type: 'match_prediction'; data: AgentMatchPredictionCardData }
+  | { card_type: 'live_scores'; data: AgentLiveScoresCardData }
+  | { card_type: 'daily_picks'; data: AgentDailyPicksCardData }
+  | { card_type: 'standings'; data: AgentStandingsCardData }
+  | { card_type: 'simulation'; data: AgentSimulationCardData }
+  | { card_type: 'player_stats'; data: AgentPlayerStatsCardData }
+  | { card_type: 'news_list'; data: AgentNewsListCardData }
 
 export interface AgentToolTrace {
   tool: string

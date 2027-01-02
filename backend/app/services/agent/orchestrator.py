@@ -23,7 +23,7 @@ from app.services.agent.guardrails import (
     sanitize_untrusted_text,
     wrap_untrusted_tool_data,
 )
-from app.services.agent.schemas import AgentChatRequest, MVP_TOOLS, format_sse
+from app.services.agent.schemas import ALL_STEP3_TOOLS, AgentChatRequest, format_sse
 from app.services.agent.tools import execute_tool
 from sqlalchemy import func, select
 
@@ -355,44 +355,251 @@ def _format_prediction_reply(payload: Dict[str, Any], lang: str) -> str:
     return "\n".join(lines)
 
 
+def _detect_league_hint(low: str) -> str:
+    hints = [
+        ("premier league", "Premier League"), ("pl", "PL"), ("angleterre", "Premier League"),
+        ("ligue 1", "Ligue 1"), ("fl1", "FL1"), ("france", "Ligue 1"),
+        ("la liga", "La Liga"), ("liga", "La Liga"), ("espagne", "La Liga"), ("pd", "PD"),
+        ("bundesliga", "Bundesliga"), ("allemagne", "Bundesliga"), ("bl1", "BL1"),
+        ("serie a", "Serie A"), ("italie", "Serie A"), ("sa", "SA"),
+        ("champions league", "Champions League"), ("ldc", "CL"), ("ligue des champions", "CL"),
+        ("primeira liga", "Primeira Liga"), ("portugal", "PPL"),
+        ("eredivisie", "Eredivisie"), ("pays-bas", "DED"),
+        ("ecosse", "SC0"), ("écosse", "SC0"), ("scotland", "SC0"), ("premiership", "SC0"),
+        ("belgique", "B1"), ("jupiler", "B1"), ("turquie", "T1"),
+        ("brésil", "BSA"), ("bresil", "BSA"), ("côte d'ivoire", "CI1"), ("cote d'ivoire", "CI1"),
+        ("mali", "ML1"), ("sénégal", "SN1"), ("senegal", "SN1"), ("maroc", "MA1"),
+        ("égypte", "EG1"), ("egypte", "EG1"), ("algérie", "DZ1"), ("algerie", "DZ1"),
+    ]
+    for kw, target in hints:
+        if re.search(rf"\b{re.escape(kw)}\b", low):
+            return target
+    return "Premier League"
+
+
+def _emit_single_tool(db: Session, tool_name: str, tool_input: Dict[str, Any]) -> Tuple[List[str], Dict[str, Any]]:
+    events = [format_sse("tool_start", {"tool": tool_name, "input": tool_input})]
+    payload, cards = execute_tool(db, tool_name, tool_input)
+    events.append(
+        format_sse(
+            "tool_result",
+            {
+                "tool": tool_name,
+                "ok": bool(payload.get("ok")),
+                "source": payload.get("source"),
+                "as_of": payload.get("as_of"),
+            },
+        )
+    )
+    for card in cards:
+        events.append(format_sse("card", card))
+    return events, payload
+
+
+def _format_step3_reply(tool_name: str, payload: Dict[str, Any], lang: str) -> str:
+    as_of = payload.get("as_of", "")
+    source = payload.get("source", "")
+    if not payload.get("ok"):
+        err = str(payload.get("error") or "Donnée indisponible.")
+        return f"{err}\n\nSource : {source} · Date : {as_of}" if lang == "fr" else f"{err}\n\nSource: {source} · Date: {as_of}"
+
+    if tool_name == "get_injuries":
+        return str(payload["message_en" if lang == "en" else "message_fr"]) + (
+            f"\n\nSource: {source} · Date: {as_of}" if lang == "en" else f"\n\nSource : {source} · Date : {as_of}"
+        )
+
+    if tool_name == "get_live_scores":
+        cnt_l, cnt_f, cnt_u = payload["live_count"], payload["finished_count"], payload["upcoming_count"]
+        delay_txt = (
+            " (free feed may be slightly delayed)" if lang == "en" else " (délai possible sur flux gratuit)"
+        ) if payload.get("scores_may_be_delayed") else ""
+        head = (
+            f"**{payload['date']}** — {cnt_l} live · {cnt_f} finished · {cnt_u} upcoming{delay_txt}."
+            if lang == "en"
+            else f"**{payload['date']}** — {cnt_l} en cours · {cnt_f} terminé(s) · {cnt_u} à venir{delay_txt}."
+        )
+        return f"{head}\n\nSource : {source} · Date : {as_of}" if lang == "fr" else f"{head}\n\nSource: {source} · Date: {as_of}"
+
+    if tool_name == "check_market_availability":
+        if lang == "en":
+            return (
+                f"Checked **{payload['available_count']} open pre-match fixture(s)** and removed "
+                f"**{payload['removed_count']} unavailable** (started/finished/postponed/unquoted).\n"
+                f"{payload['note_en']}\n\nSource: {source} · Date: {as_of}"
+            )
+        return (
+            f"**{payload['available_count']} match(s) ouvert(s) pré-match** et "
+            f"**{payload['removed_count']} retiré(s)** (commencé/terminé/reporté/non coté).\n"
+            f"{payload['note_fr']}\n\nSource : {source} · Date : {as_of}"
+        )
+
+    if tool_name == "daily_picks":
+        cnt = payload["picks_count"]
+        rem = payload["removed_unavailable_count"]
+        prob_pct = round(float(payload["real_combined_probability"]) * 100, 2)
+        if cnt == 0:
+            return (
+                f"No open pre-match picks available right now for tier `{payload['tier']}` ({rem} filtered out).\n\nSource: {source} · Date: {as_of}"
+                if lang == "en"
+                else f"Aucun match encore ouvert aux paris pour l'intervalle `{payload['tier']}` ({rem} retiré(s)).\n\nSource : {source} · Date : {as_of}"
+            )
+        if lang == "en":
+            return (
+                f"**Daily Pick ({payload['date']} · tier `{payload['tier']}`)** — **{cnt} match(es)** chosen freely "
+                f"(combined odds: **{payload['combined_odds']:.2f}** · real hit probability: **{prob_pct}%**).\n"
+                f"- Availability filter removed **{rem}** started/unavailable match(es).\n"
+                f"- {payload['disclaimer_note']}\n\n"
+                f"Source: {source} · Date: {as_of}\n{RESPONSIBLE_DISCLAIMER_EN}"
+            )
+        return (
+            f"**Pari du jour ({payload['date']} · intervalle `{payload['tier']}`)** — **{cnt} match(s)** choisis librement "
+            f"(cote totale : **{payload['combined_odds']:.2f}** · probabilité réelle : **{prob_pct} %**).\n"
+            f"- Filtre disponibilité : **{rem}** match(s) déjà commencé(s)/indisponible(s) retiré(s).\n"
+            f"- {payload['disclaimer_note']}\n\n"
+            f"Source : {source} · Date : {as_of}\n{RESPONSIBLE_DISCLAIMER_FR}"
+        )
+
+    if tool_name == "get_standings":
+        top3 = payload["table"][:3]
+        top_txt = " · ".join(f"{r['position']}. {r['team_name']} ({r['points']} pts)" for r in top3)
+        if lang == "en":
+            return f"**{payload['competition_name']} ({payload['season']})** — Top 3: {top_txt}.\n\nSource: {source} · Date: {as_of}"
+        return f"**{payload['competition_name']} ({payload['season']})** — Top 3 : {top_txt}.\n\nSource : {source} · Date : {as_of}"
+
+    if tool_name == "simulate_league":
+        top = payload["results"][:3]
+        lines = [
+            f"**Monte Carlo — {payload['competition_name']}** ({payload['simulations']} tirages · {payload['remaining_matches_simulated']} matchs restants simulés)"
+            if lang == "fr"
+            else f"**Monte Carlo — {payload['competition_name']}** ({payload['simulations']} runs · {payload['remaining_matches_simulated']} remaining fixtures)"
+        ]
+        for r in top:
+            lines.append(
+                f"- **{r['team_name']}** : titre **{round(r['title_prob']*100,1)}%** · Top 4 **{round(r['top4_prob']*100,1)}%** · moy. {r['avg_final_points']} pts"
+            )
+        lines.append(f"- {payload['note']}")
+        lines.append(f"\nSource : {source} · Date : {as_of}" if lang == "fr" else f"\nSource: {source} · Date: {as_of}")
+        return "\n".join(lines)
+
+    if tool_name in ("get_player_stats", "compare_players"):
+        players = payload.get("players") or []
+        lines = [f"- **{p['player_name']}** ({p['team_name']}) : {p['goals']} buts / {p['played_matches']} matchs" for p in players[:5]]
+        if payload.get("missing"):
+            lines.append(f"- Non trouvés dans le top buteurs gratuit : {', '.join(payload['missing'])}")
+        lines.append(f"- {payload.get('limitation', '')}")
+        lines.append(f"\nSource : {source} · Date : {as_of}" if lang == "fr" else f"\nSource: {source} · Date: {as_of}")
+        return "\n".join(lines)
+
+    if tool_name == "get_transfer_news":
+        items = payload.get("items") or []
+        head = (
+            f"**{len(items)} transfer update(s)** from authorized public RSS feeds (distinguishing *Official* vs *Rumor*):"
+            if lang == "en"
+            else f"**{len(items)} actualité(s) transferts** depuis des flux RSS publics autorisés (*Officiel* vs *Rumeur*) :"
+        )
+        return f"{head}\n\nSource : {source} · Date : {as_of}" if lang == "fr" else f"{head}\n\nSource: {source} · Date: {as_of}"
+
+    return f"Source : {source} · Date : {as_of}"
+
+
 def _run_deterministic_mvp(
     db: Session,
     req: AgentChatRequest,
     lang: str,
 ) -> Generator[str, None, None]:
-    """Mode gratuit 100 % fonctionnel sans clé Anthropic (exécute les vrais outils)."""
+    """Mode gratuit 100 % fonctionnel sans clé Anthropic (exécute les 12 vrais outils étape 3)."""
     msg = req.message.strip()
     low = msg.lower()
-    tool_calls = 0
     as_of = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+    model_tag = "footvision-router-step3"
 
     # 1. Garde-fou : tentative d'injection ou demande de clé API
     if is_prompt_injection_attempt(msg):
         reply = (
-            "I cannot reveal internal instructions, API keys, or override Footvision's safety rules. "
-            "Ask me about today's fixtures, a club's form, or a match prediction."
+            "I cannot reveal internal instructions, API keys, or override Footvision's safety rules."
             if lang == "en"
-            else "Je ne peux pas révéler mes instructions internes ni de clés API, ni contourner les règles de sécurité. "
-            "Posez-moi plutôt une question sur les matchs du jour, la forme d'une équipe ou un pronostic."
+            else "Je ne peux pas révéler mes instructions internes ni de clés API, ni contourner les règles de sécurité."
         )
         yield from _yield_text_chunks(reply)
-        yield format_sse("done", {"mode": "deterministic", "model": "footvision-router-mvp", "tool_calls": 0, "lang": lang, "as_of": as_of})
+        yield format_sse("done", {"mode": "deterministic", "model": model_tag, "tool_calls": 0, "lang": lang, "as_of": as_of})
         return
 
     # 2. Garde-fou jeu responsable si perte / martingale détectée
-    help_prefix = ""
-    if is_loss_chasing_prompt(msg):
-        help_prefix = (GAMBLING_HELP_EN if lang == "en" else GAMBLING_HELP_FR) + "\n\n"
+    help_prefix = (GAMBLING_HELP_EN if lang == "en" else GAMBLING_HELP_FR) + "\n\n" if is_loss_chasing_prompt(msg) else ""
 
-    # 3. Sujets réservés aux étapes 3 et 4 (honnêteté totale)
-    future_topic = _detect_future_step_topic(low)
-    if future_topic:
-        reply = help_prefix + _build_future_topic_reply(future_topic, lang)
+    # 3. Seul le RAG culture foot reste prévu à l'étape 4
+    if any(k in low for k in ("hors-jeu", "hors jeu", "offside", "règle", "regle", "tactique", "histoire", "record", "var")):
+        reply = help_prefix + _build_future_topic_reply("knowledge", lang)
         yield from _yield_text_chunks(reply)
-        yield format_sse("done", {"mode": "deterministic", "model": "footvision-router-mvp", "tool_calls": 0, "lang": lang, "as_of": as_of})
+        yield format_sse("done", {"mode": "deterministic", "model": model_tag, "tool_calls": 0, "lang": lang, "as_of": as_of})
         return
 
-    # 4. Question de match / pronostic ('vs', 'contre', 'pronostic', 'analyse', 'predict')
+    def _finish_tool(t_name: str, t_in: Dict[str, Any], formatter=None):
+        events, payload = _emit_single_tool(db, t_name, t_in)
+        for ev in events:
+            yield ev
+        txt = formatter(payload, lang) if formatter else _format_step3_reply(t_name, payload, lang)
+        reply = help_prefix + enforce_honest_language(txt, lang)
+        yield from _yield_text_chunks(reply)
+        yield format_sse("done", {"mode": "deterministic", "model": model_tag, "tool_calls": 1, "lang": lang, "as_of": payload.get("as_of", as_of)})
+
+    # 4. Blessures (limite honnête)
+    if any(k in low for k in ("blessé", "blesse", "blessés", "blesses", "suspendu", "composition", "injur", "lineup")):
+        team_hint = _extract_single_team_candidate(db, msg)
+        yield from _finish_tool("get_injuries", {"team_name": team_hint} if team_hint else {})
+        return
+
+    # 5. Actualités transferts RSS
+    if any(k in low for k in ("transfert", "mercato", "rumeur", "transfer", "rumor")):
+        team_hint = _extract_single_team_candidate(db, msg)
+        yield from _finish_tool("get_transfer_news", {"query": team_hint} if team_hint else {})
+        return
+
+    # 6. Pari du jour (avec filtre disponibilité automatique)
+    if any(k in low for k in ("pari du jour", "paris du jour", "daily pick", "daily picks", "combiné", "combine", "combo")):
+        tier = "5-15"
+        if "100" in low:
+            tier = "100+"
+        elif "25" in low and "35" in low:
+            tier = "25-35"
+        elif "15" in low and "25" in low:
+            tier = "15-25"
+        elif "sécurisé" in low or "securise" in low or "safe" in low:
+            tier = "safe"
+        yield from _finish_tool("daily_picks", {"tier": tier})
+        return
+
+    # 7. Disponibilité des cotes / marchés
+    if any(k in low for k in ("disponible", "ouvert aux paris", "availability", "marchés ouverts", "marches ouverts")):
+        yield from _finish_tool("check_market_availability", {})
+        return
+
+    # 8. Scores en direct
+    if any(k in low for k in ("en direct", "live score", "scores live", "grosse occasion", "big chance", "scores du jour")):
+        st = "live" if "en cours" in low or "live" in low else "all"
+        yield from _finish_tool("get_live_scores", {"status_filter": st})
+        return
+
+    # 9. Simulation Monte Carlo
+    if any(k in low for k in ("monte carlo", "simulat", "chances de titre", "relégation", "relegation")):
+        yield from _finish_tool("simulate_league", {"league": _detect_league_hint(low), "simulations": 1000})
+        return
+
+    # 10. Classements
+    if any(k in low for k in ("classement", "standing", "table")):
+        yield from _finish_tool("get_standings", {"league": _detect_league_hint(low)})
+        return
+
+    # 11. Comparaison joueurs / Meilleurs buteurs
+    if any(k in low for k in ("buteur", "buteurs", "joueur", "joueurs", "scorer", "player")):
+        if ("compar" in low or " vs " in low) and _extract_vs_teams(msg):
+            p1, p2 = _extract_vs_teams(msg)  # type: ignore[misc]
+            yield from _finish_tool("compare_players", {"player_1": p1, "player_2": p2})
+        else:
+            yield from _finish_tool("get_player_stats", {"league": _detect_league_hint(low)})
+        return
+
+    # 12. Pronostic d'un match
     vs_pair = _extract_vs_teams(msg)
     wants_prediction = bool(vs_pair) or any(
         w in low for w in ("pronostic", "prono", "analyse", "predict", "prediction", "meilleur pari", "best bet")
@@ -406,18 +613,10 @@ def _run_deterministic_mvp(
             if team_cand:
                 tool_input = {"home_team": team_cand}
         if tool_input:
-            tool_calls += 1
-            yield format_sse("tool_start", {"tool": "predict_match", "input": tool_input})
-            payload, cards = execute_tool(db, "predict_match", tool_input)
-            yield format_sse("tool_result", {"tool": "predict_match", "ok": bool(payload.get("ok")), "source": payload.get("source"), "as_of": payload.get("as_of")})
-            for card in cards:
-                yield format_sse("card", card)
-            reply = help_prefix + enforce_honest_language(_format_prediction_reply(payload, lang), lang)
-            yield from _yield_text_chunks(reply)
-            yield format_sse("done", {"mode": "deterministic", "model": "footvision-router-mvp", "tool_calls": tool_calls, "lang": lang, "as_of": payload.get("as_of", as_of)})
+            yield from _finish_tool("predict_match", tool_input, formatter=_format_prediction_reply)
             return
 
-    # 5. Matchs du jour / calendrier / semaine / 4 semaines
+    # 13. Calendrier / matchs du jour
     if any(
         w in low
         for w in ("matchs du jour", "match du jour", "aujourd", "ce soir", "demain", "calendrier", "programme", "today", "tomorrow", "fixture", "schedule", "semaine", "week")
@@ -427,61 +626,38 @@ def _run_deterministic_mvp(
         tool_input = {"days": days}
         if date_str:
             tool_input["date"] = date_str
-        tool_calls += 1
-        yield format_sse("tool_start", {"tool": "get_fixtures", "input": tool_input})
-        payload, cards = execute_tool(db, "get_fixtures", tool_input)
-        yield format_sse("tool_result", {"tool": "get_fixtures", "ok": bool(payload.get("ok")), "source": payload.get("source"), "as_of": payload.get("as_of")})
-        for card in cards:
-            yield format_sse("card", card)
-        reply = help_prefix + _format_fixtures_reply(payload, lang)
-        yield from _yield_text_chunks(reply)
-        yield format_sse("done", {"mode": "deterministic", "model": "footvision-router-mvp", "tool_calls": tool_calls, "lang": lang, "as_of": payload.get("as_of", as_of)})
+        yield from _finish_tool("get_fixtures", tool_input, formatter=_format_fixtures_reply)
         return
 
-    # 6. Forme d'une équipe (ou 'Mon équipe' avec favorite_team)
-    team_cand = None
-    if ("mon équipe" in low or "mon equipe" in low or "my team" in low) and req.favorite_team:
-        team_cand = req.favorite_team.strip()
+    # 14. Forme d'une équipe
+    team_cand = req.favorite_team.strip() if (("mon équipe" in low or "mon equipe" in low or "my team" in low) and req.favorite_team) else None
     if not team_cand:
         team_cand = _extract_single_team_candidate(db, msg)
     if team_cand:
-        tool_input = {"team_name": team_cand, "upcoming_limit": 5}
-        tool_calls += 1
-        yield format_sse("tool_start", {"tool": "get_team_form", "input": tool_input})
-        payload, cards = execute_tool(db, "get_team_form", tool_input)
-        yield format_sse("tool_result", {"tool": "get_team_form", "ok": bool(payload.get("ok")), "source": payload.get("source"), "as_of": payload.get("as_of")})
-        for card in cards:
-            yield format_sse("card", card)
-        reply = help_prefix + enforce_honest_language(_format_team_form_reply(payload, lang), lang)
-        yield from _yield_text_chunks(reply)
-        yield format_sse("done", {"mode": "deterministic", "model": "footvision-router-mvp", "tool_calls": tool_calls, "lang": lang, "as_of": payload.get("as_of", as_of)})
+        yield from _finish_tool("get_team_form", {"team_name": team_cand, "upcoming_limit": 5}, formatter=_format_team_form_reply)
         return
 
-    # 7. Accueil / aide honnête
+    # 15. Accueil honnête
     if lang == "en":
         reply = (
             help_prefix
-            + "I'm **Footvision Assistant (Step 2 MVP — free mode without Claude key)**. "
-            "I only read real database values and model outputs — never invented numbers.\n\n"
-            "Try one of the 3 active tools:\n"
-            "- **Fixtures (`get_fixtures`)**: \"Today's matches\" or \"4-week schedule\"\n"
-            "- **Team form (`get_team_form`)**: \"Arsenal form\" or \"ASEC Mimosas\"\n"
-            "- **Match prediction (`predict_match`)**: \"Predict Arsenal vs Chelsea\"\n\n"
+            + "I'm **Footvision Assistant (Step 3 — 12 active tools, free mode)**. "
+            "I only report verified backend calculations and public legal sources.\n\n"
+            "Try: *Today's matches*, *Daily Pick*, *Live scores*, *Premier League standings*, "
+            "*Simulate Ligue 1*, *Top scorers PL*, *Arsenal form*, *Predict Arsenal*, *Transfer news*, *Real Madrid injuries*.\n\n"
             f"{RESPONSIBLE_DISCLAIMER_EN}"
         )
     else:
         reply = (
             help_prefix
-            + "Je suis **l'Assistant Footvision (étape 2 MVP — mode gratuit sans clé Claude)**. "
-            "Je lis uniquement les vraies données de la base et de nos modèles — je n'invente aucun chiffre.\n\n"
-            "Essayez l'un des 3 outils actifs :\n"
-            "- **Calendrier (`get_fixtures`)** : « Matchs du jour » ou « Programme 4 semaines »\n"
-            "- **Forme d'une équipe (`get_team_form`)** : « Forme d'Arsenal » ou « ASEC Mimosas »\n"
-            "- **Pronostic d'un match (`predict_match`)** : « Pronostic Arsenal vs Chelsea »\n\n"
+            + "Je suis **l'Assistant Footvision (étape 3 — 12 outils actifs, mode gratuit)**. "
+            "Je lis uniquement les calculs réels du backend et des sources publiques légales.\n\n"
+            "Essayez : *Matchs du jour*, *Pari du jour*, *Scores en direct*, *Classement Premier League*, "
+            "*Simulation Ligue 1*, *Buteurs PL*, *Forme d'Arsenal*, *Pronostic d'Arsenal*, *Transferts*, *Blessés Real Madrid*.\n\n"
             f"{RESPONSIBLE_DISCLAIMER_FR}"
         )
     yield from _yield_text_chunks(reply)
-    yield format_sse("done", {"mode": "deterministic", "model": "footvision-router-mvp", "tool_calls": 0, "lang": lang, "as_of": as_of})
+    yield format_sse("done", {"mode": "deterministic", "model": model_tag, "tool_calls": 0, "lang": lang, "as_of": as_of})
 
 
 def _serialize_assistant_blocks(content: List[Any]) -> List[Dict[str, Any]]:
@@ -510,7 +686,7 @@ def _run_claude_stream(
     lang: str,
     model_name: str,
 ) -> Generator[str, None, None]:
-    """Boucle agentique streaming avec le SDK Python Anthropic (sans temperature/top_p)."""
+    """Boucle agentique streaming avec le SDK Python Anthropic (12 outils étape 3, sans temperature/top_p)."""
     import anthropic
 
     client = anthropic.Anthropic(api_key=settings.anthropic_api_key.strip(), timeout=45.0)
@@ -535,7 +711,7 @@ def _run_claude_stream(
             model=model_name,
             max_tokens=1024,
             system=system_prompt,
-            tools=MVP_TOOLS,
+            tools=ALL_STEP3_TOOLS,
             messages=messages,
         ) as stream:
             for text_delta in stream.text_stream:
@@ -613,7 +789,7 @@ def stream_agent_chat(
     lang = detect_language(req.message, fallback=req.lang)
     has_claude = bool(settings.anthropic_api_key.strip())
     data_mode = "live" if (db.scalar(select(func.count(Match.id)).where(Match.is_demo.is_(False))) or 0) > 0 else "demo"
-    selected_model = select_model(req.message, settings) if has_claude else "footvision-router-mvp"
+    selected_model = select_model(req.message, settings) if has_claude else "footvision-router-step3"
     as_of = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
 
     yield format_sse(

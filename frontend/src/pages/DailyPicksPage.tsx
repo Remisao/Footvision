@@ -61,7 +61,28 @@ export function DailyPicksPage({
   const [history, setHistory] = useState<DailyHistoryResponse | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(false)
+  const [manualOdds, setManualOdds] = useState<Record<string, string>>(() => {
+    try {
+      const raw = window.localStorage.getItem('calibre_manual_odds_v1')
+      return raw ? (JSON.parse(raw) as Record<string, string>) : {}
+    } catch {
+      return {}
+    }
+  })
   const lastTodayRef = useRef(getTodayUtc())
+
+  const updateManualOdd = (key: string, val: string) => {
+    setManualOdds((prev) => {
+      const next = { ...prev, [key]: val }
+      if (!val.trim()) delete next[key]
+      try {
+        window.localStorage.setItem('calibre_manual_odds_v1', JSON.stringify(next))
+      } catch {
+        // Ignore si stockage plein
+      }
+      return next
+    })
+  }
 
   // Bascule automatiquement sur le nouveau « Pari du jour » à 00h00 UTC (= 00h00 Abidjan)
   useEffect(() => {
@@ -410,6 +431,7 @@ export function DailyPicksPage({
                     (p) => p.pick.odds_bookmaker === 'betclic_fr' || p.pick.odds_bookmaker === 'betclic_fr_derived'
                   ) && <p>{t('daily.betclicSourceNote')}</p>}
                   {activeCombo.odds_includes_estimates && <p>{t('daily.estimatedNote')}</p>}
+                  <p>{t('daily.manualOddsDisclaimer')}</p>
                 </div>
               </div>
 
@@ -519,6 +541,60 @@ export function DailyPicksPage({
                           <p className="max-w-2xl text-xs text-muted">
                             {isEn ? item.explanation_en : item.explanation_fr}
                           </p>
+                          {(() => {
+                            const manualKey = `${data.date}:${item.match_id}:${item.pick.market}:${item.pick.selection}`
+                            const rawVal = manualOdds[manualKey] ?? ''
+                            const parsed = Number.parseFloat(rawVal.replace(',', '.'))
+                            const validUserOdd = Number.isFinite(parsed) && parsed >= 1.01
+                            const refOdd = item.pick.odds ?? null
+                            const fairOdd = item.pick.calibrated_probability > 0 ? 1 / item.pick.calibrated_probability : null
+                            const delta = validUserOdd && refOdd ? parsed - refOdd : null
+                            const edgePct = validUserOdd ? (item.pick.calibrated_probability * parsed - 1) * 100 : null
+                            return (
+                              <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px]">
+                                <label className="inline-flex items-center gap-1.5 text-muted">
+                                  <span>{t('daily.manualOddsLabel')}</span>
+                                  <input
+                                    type="text"
+                                    inputMode="decimal"
+                                    value={rawVal}
+                                    onChange={(e) => updateManualOdd(manualKey, e.target.value)}
+                                    placeholder={t('daily.manualOddsPlaceholder')}
+                                    className="w-20 rounded border border-borderc bg-surface2 px-2 py-0.5 text-[11px] tabular-nums text-ink placeholder:text-muted focus:border-accent focus:outline-none"
+                                  />
+                                </label>
+                                {fairOdd && (
+                                  <span className="tabular-nums text-muted">
+                                    {t('daily.manualOddsFair', { fair: fairOdd.toFixed(2) })}
+                                  </span>
+                                )}
+                                {delta !== null && (
+                                  <span
+                                    className={`rounded px-1.5 py-0.5 font-semibold tabular-nums ${
+                                      delta >= 0
+                                        ? 'bg-emerald-600/15 text-emerald-700 dark:text-emerald-400'
+                                        : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                                    }`}
+                                  >
+                                    {delta >= 0
+                                      ? t('daily.manualOddsBetter', { delta: delta.toFixed(2) })
+                                      : t('daily.manualOddsLower', { delta: delta.toFixed(2) })}
+                                  </span>
+                                )}
+                                {edgePct !== null && (
+                                  <span
+                                    className={`tabular-nums font-medium ${
+                                      edgePct >= 0 ? 'text-accent' : 'text-muted'
+                                    }`}
+                                  >
+                                    {t('daily.manualOddsEdge', {
+                                      edge: `${edgePct >= 0 ? '+' : ''}${edgePct.toFixed(1)}`,
+                                    })}
+                                  </span>
+                                )}
+                              </div>
+                            )
+                          })()}
                         </div>
                       </div>
 

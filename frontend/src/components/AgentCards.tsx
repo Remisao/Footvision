@@ -298,5 +298,270 @@ export function AgentCardView({ card, onSelectMatch }: AgentCardViewProps) {
   if (card.card_type === 'team_form') {
     return <TeamFormCard data={card.data} onSelectMatch={onSelectMatch} />
   }
-  return <MatchPredictionCard data={card.data} onSelectMatch={onSelectMatch} />
+  if (card.card_type === 'match_prediction') {
+    return <MatchPredictionCard data={card.data} onSelectMatch={onSelectMatch} />
+  }
+  if (card.card_type === 'live_scores') {
+    return <LiveScoresCard data={card.data} onSelectMatch={onSelectMatch} />
+  }
+  if (card.card_type === 'daily_picks') {
+    return <DailyPicksCard data={card.data} onSelectMatch={onSelectMatch} />
+  }
+  if (card.card_type === 'standings') {
+    return <StandingsCard data={card.data} />
+  }
+  if (card.card_type === 'simulation') {
+    return <SimulationCard data={card.data} />
+  }
+  if (card.card_type === 'player_stats') {
+    return <PlayerStatsCard data={card.data} />
+  }
+  return <NewsListCard data={card.data} />
+}
+
+function LiveScoresCard({
+  data,
+  onSelectMatch,
+}: {
+  data: import('../api/types').AgentLiveScoresCardData
+  onSelectMatch: (matchId: number) => void
+}) {
+  const { i18n } = useTranslation()
+  const isEn = i18n.language === 'en'
+  return (
+    <div className="space-y-2 rounded-lg border border-borderc bg-surface2/60 p-3 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="font-semibold text-ink">{isEn ? 'Live & today scores' : 'Scores du jour'}</span>
+        <span className="tabular-nums text-[11px] text-muted">
+          {data.live_count} live · {data.finished_count} FT · {data.upcoming_count}
+        </span>
+      </div>
+      <div className="divide-y divide-borderc/70">
+        {data.matches.map((m, idx) => (
+          <div key={`${m.home_team}-${m.away_team}-${idx}`} className="py-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[10px] text-muted">{m.competition_name} · {m.status}{m.minute ? ` ${m.minute}'` : ''}</p>
+                <p className="truncate font-medium text-ink">
+                  {m.home_team} {m.home_goals ?? '–'} - {m.away_goals ?? '–'} {m.away_team}
+                </p>
+              </div>
+              {m.local_match_id && (
+                <button
+                  type="button"
+                  onClick={() => onSelectMatch(m.local_match_id!)}
+                  className="shrink-0 text-[11px] font-medium text-accent hover:underline"
+                >
+                  {isEn ? 'Stats' : 'Analyse'}
+                </button>
+              )}
+            </div>
+            {(m.big_chance_alerts || []).slice(0, 1).map((bc, bi) => (
+              <p key={bi} className="mt-1 rounded bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300">
+                {isEn ? bc.label_en : bc.label_fr}
+              </p>
+            ))}
+          </div>
+        ))}
+      </div>
+      <p className="border-t border-borderc/60 pt-1 text-[10px] text-muted">
+        {data.source} · {data.as_of.slice(0, 16).replace('T', ' ')} UTC
+      </p>
+    </div>
+  )
+}
+
+function DailyPicksCard({
+  data,
+  onSelectMatch,
+}: {
+  data: import('../api/types').AgentDailyPicksCardData
+  onSelectMatch: (matchId: number) => void
+}) {
+  const { i18n } = useTranslation()
+  const isEn = i18n.language === 'en'
+  const pct = data.real_combined_probability * 100
+  return (
+    <div className="space-y-2 rounded-lg border border-accent/35 bg-surface2/60 p-3 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="font-semibold text-ink">
+          {isEn ? `Daily Pick (${data.tier})` : `Pari du jour (${data.tier})`} · {data.picks_count} {isEn ? 'legs' : 'matchs'}
+        </span>
+        <span className="rounded bg-accentSoft px-2 py-0.5 font-semibold tabular-nums text-accent">
+          {data.combined_odds.toFixed(2)} ({pct < 1 ? pct.toFixed(2) : pct.toFixed(1)}%)
+        </span>
+      </div>
+      <div className="divide-y divide-borderc/70 rounded border border-borderc/70 bg-surface">
+        {data.picks.slice(0, 10).map((p, idx) => (
+          <button
+            key={`${p.match_id}-${idx}`}
+            type="button"
+            onClick={() => p.match_id > 0 && onSelectMatch(p.match_id)}
+            className="flex w-full items-center justify-between gap-2 px-2.5 py-1.5 text-left hover:text-accent"
+          >
+            <div className="min-w-0">
+              <p className="truncate font-medium text-ink">{p.home_team} vs {p.away_team}</p>
+              <p className="truncate text-[10px] text-muted">{isEn ? p.label_en : p.label_fr}</p>
+            </div>
+            <span className="shrink-0 tabular-nums text-[11px] font-semibold text-ink">
+              {Math.round(p.calibrated_probability * 100)}% · {p.odds?.toFixed(2) ?? '—'}
+            </span>
+          </button>
+        ))}
+      </div>
+      <p className="border-t border-borderc/60 pt-1 text-[10px] text-muted">
+        {data.source} · {data.removed_unavailable_count > 0 ? `${data.removed_unavailable_count} ${isEn ? 'filtered' : 'retiré(s)'} · ` : ''}{data.as_of.slice(0, 16).replace('T', ' ')} UTC
+      </p>
+    </div>
+  )
+}
+
+function StandingsCard({ data }: { data: import('../api/types').AgentStandingsCardData }) {
+  const { i18n } = useTranslation()
+  const isEn = i18n.language === 'en'
+  return (
+    <div className="space-y-2 rounded-lg border border-borderc bg-surface2/60 p-3 text-xs">
+      <div className="flex items-center justify-between gap-2">
+        <span className="inline-flex items-center gap-1.5 font-semibold text-ink">
+          <LogoBadge src={data.competition_logo_url} name={data.competition_name} size="xs" />
+          {data.competition_name} ({data.season})
+        </span>
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full text-left tabular-nums">
+          <thead className="border-b border-borderc text-[10px] text-muted">
+            <tr>
+              <th className="py-1 pr-2">#</th>
+              <th className="py-1 pr-2">{isEn ? 'Team' : 'Équipe'}</th>
+              <th className="py-1 px-1 text-right">{isEn ? 'P' : 'J'}</th>
+              <th className="py-1 px-1 text-right">{isEn ? 'GD' : 'Diff'}</th>
+              <th className="py-1 pl-1 text-right font-semibold">Pts</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-borderc/50">
+            {data.table.slice(0, 12).map((r) => (
+              <tr key={`${r.position}-${r.team_name}`}>
+                <td className="py-1 pr-2 text-muted">{r.position}</td>
+                <td className="py-1 pr-2 font-medium text-ink">
+                  <span className="inline-flex items-center gap-1">
+                    <LogoBadge src={r.logo_url} name={r.team_name} size="xs" />
+                    <span className="truncate">{r.team_name}</span>
+                  </span>
+                </td>
+                <td className="py-1 px-1 text-right text-muted">{r.played}</td>
+                <td className="py-1 px-1 text-right text-muted">{r.gd > 0 ? `+${r.gd}` : r.gd}</td>
+                <td className="py-1 pl-1 text-right font-bold text-ink">{r.points}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="border-t border-borderc/60 pt-1 text-[10px] text-muted">
+        {data.source} · {data.as_of.slice(0, 16).replace('T', ' ')} UTC
+      </p>
+    </div>
+  )
+}
+
+function SimulationCard({ data }: { data: import('../api/types').AgentSimulationCardData }) {
+  const { i18n } = useTranslation()
+  const isEn = i18n.language === 'en'
+  return (
+    <div className="space-y-2 rounded-lg border border-borderc bg-surface2/60 p-3 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="font-semibold text-ink">
+          Monte Carlo · {data.competition_name} ({data.season})
+        </span>
+        <span className="text-[10px] tabular-nums text-muted">
+          {data.simulations} {isEn ? 'runs' : 'tirages'} · {data.remaining_matches_simulated} {isEn ? 'rem.' : 'rest.'}
+        </span>
+      </div>
+      <div className="space-y-1.5">
+        {data.results.slice(0, 8).map((r) => (
+          <div key={r.team_name} className="space-y-0.5 rounded bg-surface px-2 py-1.5">
+            <div className="flex items-center justify-between gap-2 tabular-nums">
+              <span className="truncate font-medium text-ink">{r.team_name}</span>
+              <span className="shrink-0 text-[10px] text-muted">
+                {isEn ? 'Title' : 'Titre'} <strong className="text-accent">{(r.title_prob * 100).toFixed(1)}%</strong> · Top 4 {(r.top4_prob * 100).toFixed(1)}% · {r.avg_final_points} pts
+              </span>
+            </div>
+            <div className="h-1.5 w-full overflow-hidden rounded bg-surface2">
+              <div className="h-full bg-accent" style={{ width: `${Math.min(100, r.title_prob * 100)}%` }} />
+            </div>
+          </div>
+        ))}
+      </div>
+      <p className="border-t border-borderc/60 pt-1 text-[10px] text-muted">
+        {data.source} · {data.as_of.slice(0, 16).replace('T', ' ')} UTC
+      </p>
+    </div>
+  )
+}
+
+function PlayerStatsCard({ data }: { data: import('../api/types').AgentPlayerStatsCardData }) {
+  const { i18n } = useTranslation()
+  const isEn = i18n.language === 'en'
+  return (
+    <div className="space-y-2 rounded-lg border border-borderc bg-surface2/60 p-3 text-xs">
+      <p className="font-semibold text-ink">{data.competition_name} · {isEn ? 'Top scorers' : 'Meilleurs buteurs'}</p>
+      <div className="divide-y divide-borderc/60">
+        {data.players.map((p, i) => (
+          <div key={`${p.player_name}-${i}`} className="flex items-center justify-between gap-2 py-1.5 tabular-nums">
+            <div className="min-w-0">
+              <p className="truncate font-medium text-ink">{p.player_name}</p>
+              <p className="truncate text-[10px] text-muted">{p.team_name} · {p.played_matches} {isEn ? 'apps' : 'matchs'}</p>
+            </div>
+            <span className="shrink-0 font-semibold text-accent">
+              {p.goals} {isEn ? 'G' : 'B'}{p.assists != null ? ` · ${p.assists} ${isEn ? 'A' : 'P'}` : ''}
+            </span>
+          </div>
+        ))}
+      </div>
+      <p className="text-[10px] text-muted">{data.limitation}</p>
+      <p className="border-t border-borderc/60 pt-1 text-[10px] text-muted">
+        {data.source} · {data.as_of.slice(0, 16).replace('T', ' ')} UTC
+      </p>
+    </div>
+  )
+}
+
+function NewsListCard({ data }: { data: import('../api/types').AgentNewsListCardData }) {
+  return (
+    <div className="space-y-2 rounded-lg border border-borderc bg-surface2/60 p-3 text-xs">
+      <div className="divide-y divide-borderc/70">
+        {data.items.map((it, i) => (
+          <div key={`${it.title}-${i}`} className="space-y-1 py-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span
+                className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                  it.tag === 'Officiel'
+                    ? 'bg-emerald-600/15 text-emerald-700 dark:text-emerald-400'
+                    : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                }`}
+              >
+                {it.tag}
+              </span>
+              <span className="text-[10px] text-muted">{it.source}</span>
+            </div>
+            {it.link ? (
+              <a
+                href={it.link}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="block font-medium text-ink hover:text-accent hover:underline"
+              >
+                {it.title}
+              </a>
+            ) : (
+              <p className="font-medium text-ink">{it.title}</p>
+            )}
+            {it.summary && <p className="text-[11px] text-muted">{it.summary}</p>}
+          </div>
+        ))}
+      </div>
+      <p className="border-t border-borderc/60 pt-1 text-[10px] text-muted">
+        {data.source} · {data.as_of.slice(0, 16).replace('T', ' ')} UTC
+      </p>
+    </div>
+  )
 }

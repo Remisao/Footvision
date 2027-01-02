@@ -352,11 +352,18 @@ export function AssistantPage({
           </button>
           <button
             type="button"
-            onClick={onOpenDailyPicks}
+            onClick={() => void sendMessage(t('assistant.quickDaily'))}
             className="inline-flex items-center gap-1.5 rounded-md border border-borderc bg-surface2 px-3 py-1.5 text-xs font-medium text-ink transition-colors hover:border-accent hover:text-accent"
           >
             <CalendarCheck2 className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
             {t('assistant.quickDaily')}
+          </button>
+          <button
+            type="button"
+            onClick={onOpenDailyPicks}
+            className="inline-flex items-center gap-1 rounded-md px-2 py-1.5 text-[11px] font-medium text-muted hover:text-accent hover:underline"
+          >
+            {t('assistant.openDailyTab')}
           </button>
           <button
             type="button"

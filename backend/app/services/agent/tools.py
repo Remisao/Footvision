@@ -14,6 +14,17 @@ from app.models.db_models import Match
 from app.routers.matches import browse_fixtures
 from app.routers.teams import get_team_upcoming_matches, search_teams
 from app.schemas.api_schemas import MatchAnalysisResponse
+from app.services.agent.tools_extra import (
+    run_check_market_availability,
+    run_compare_players,
+    run_daily_picks,
+    run_get_injuries,
+    run_get_live_scores,
+    run_get_player_stats,
+    run_get_standings,
+    run_get_transfer_news,
+    run_simulate_league,
+)
 from app.services.modeling.predictor import prediction_service
 
 
@@ -52,8 +63,10 @@ _tool_cache = _TTLCache(ttl_sec=get_settings().agent_tool_cache_ttl_sec)
 
 def clear_agent_tool_cache() -> None:
     """Vide le cache d'outils (utile dans les tests unitaires)."""
+    from app.services.agent.tools_extra import clear_extra_tool_cache
     with _tool_cache._lock:
         _tool_cache._store.clear()
+    clear_extra_tool_cache()
 
 
 def _utc_now_iso() -> str:
@@ -408,32 +421,51 @@ def _run_predict_match(db: Session, params: Dict[str, Any]) -> Tuple[Dict[str, A
     return payload, [card]
 
 
+_NO_CACHE_TOOLS = {"get_live_scores", "check_market_availability", "daily_picks"}
+
+
 def execute_tool(
     db: Session,
     tool_name: str,
     raw_input: Optional[Dict[str, Any]],
 ) -> Tuple[Dict[str, Any], List[Dict[str, Any]]]:
-    """Exécute un outil autorisé de l'étape 2 avec validation et cache TTL court."""
+    """Exécute l'un des 12 outils autorisés (étape 3) avec validation et cache TTL court."""
     params = raw_input if isinstance(raw_input, dict) else {}
+    use_cache = tool_name not in _NO_CACHE_TOOLS
     cache_key = f"{tool_name}:{json.dumps(params, sort_keys=True, ensure_ascii=False, default=str)}"
-    cached = _tool_cache.get(cache_key)
-    if cached is not None:
-        return cached
+    if use_cache:
+        cached = _tool_cache.get(cache_key)
+        if cached is not None:
+            return cached
+
+    dispatch = {
+        "get_fixtures": _run_get_fixtures,
+        "get_team_form": _run_get_team_form,
+        "predict_match": _run_predict_match,
+        "get_live_scores": run_get_live_scores,
+        "check_market_availability": run_check_market_availability,
+        "daily_picks": run_daily_picks,
+        "get_standings": run_get_standings,
+        "simulate_league": run_simulate_league,
+        "get_player_stats": run_get_player_stats,
+        "compare_players": run_compare_players,
+        "get_injuries": run_get_injuries,
+        "get_transfer_news": run_get_transfer_news,
+    }
+
+    handler = dispatch.get(tool_name)
+    if handler is None:
+        return (
+            {
+                "ok": False,
+                "error": f"Outil '{tool_name}' non disponible à l'étape 3 (RAG prévu à l'étape 4).",
+                "as_of": _utc_now_iso(),
+            },
+            [],
+        )
 
     try:
-        if tool_name == "get_fixtures":
-            payload, cards = _run_get_fixtures(db, params)
-        elif tool_name == "get_team_form":
-            payload, cards = _run_get_team_form(db, params)
-        elif tool_name == "predict_match":
-            payload, cards = _run_predict_match(db, params)
-        else:
-            payload = {
-                "ok": False,
-                "error": f"Outil '{tool_name}' non disponible à l'étape 2 (MVP).",
-                "as_of": _utc_now_iso(),
-            }
-            cards = []
+        payload, cards = handler(db, params)
     except Exception as exc:
         return (
             {
@@ -444,6 +476,6 @@ def execute_tool(
             [],
         )
 
-    if payload.get("ok"):
+    if use_cache and payload.get("ok"):
         _tool_cache.set(cache_key, payload, cards)
     return payload, cards

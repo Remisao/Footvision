@@ -13,7 +13,7 @@ from app.services.agent.guardrails import (
 )
 from app.services.agent.orchestrator import stream_agent_chat
 from app.services.agent.schemas import (
-    MVP_TOOL_NAMES,
+    STEP3_TOOL_NAMES,
     AgentChatRequest,
     AgentStatusResponse,
 )
@@ -37,9 +37,9 @@ def get_agent_status() -> AgentStatusResponse:
     return AgentStatusResponse(
         enabled=True,
         mode="claude" if has_claude else "deterministic",
-        light_model=settings.anthropic_agent_light_model if has_claude else "footvision-router-mvp",
-        strong_model=settings.anthropic_agent_strong_model if has_claude else "footvision-router-mvp",
-        tools=list(MVP_TOOL_NAMES),
+        light_model=settings.anthropic_agent_light_model if has_claude else "footvision-router-step3",
+        strong_model=settings.anthropic_agent_strong_model if has_claude else "footvision-router-step3",
+        tools=list(STEP3_TOOL_NAMES),
         max_tool_calls=settings.agent_max_tool_calls,
         rate_limit_per_min=settings.agent_rate_limit_per_min,
         odds_api_configured=bool(settings.odds_api_key.strip()),
